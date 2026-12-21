@@ -12,6 +12,7 @@ internal static class DialogLayout
         form.BackColor = Theme.Paper; form.ForeColor = Theme.Ink;
         form.Font = new Font("Segoe UI", 10);
         form.Padding = new Padding(18);
+        form.Shown += (_, _) => Theme.ApplyWindowChrome(form);
     }
     public static FlowLayoutPanel Buttons(Form form, string accept, Action onAccept)
     {

@@ -2,12 +2,18 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace LeafmarkDesktop;
 
 internal static class Theme
 {
+    const int DwmwaUseImmersiveDarkMode = 20;
+    const int DwmwaUseImmersiveDarkModeLegacy = 19;
+    const int DwmwaBorderColor = 34;
+    const int DwmwaCaptionColor = 35;
+    const int DwmwaTextColor = 36;
     static Bitmap? iconBitmap;
     static Icon? appIcon;
     static IntPtr iconHandle;
@@ -23,6 +29,10 @@ internal static class Theme
     public static Color SidebarText => Color.FromArgb(238, 245, 239);
     public static Color SidebarMuted => Color.FromArgb(188, 207, 191);
     public static Color SidebarButton => DarkMode ? Color.FromArgb(34, 55, 43) : Color.FromArgb(39, 78, 60);
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    static extern int SetWindowTheme(IntPtr hwnd, string applicationName, string? idList);
     public static Button Button(string text, bool primary = false)
     {
         var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat,
@@ -104,7 +114,26 @@ internal static class Theme
     {
         root.BackColor = Paper;
         root.ForeColor = Ink;
+        if (root is Form form) ApplyWindowChrome(form);
         ApplyChildren(root);
+    }
+    public static void ApplyWindowChrome(Form form)
+    {
+        if (!form.IsHandleCreated || SystemInformation.HighContrast) return;
+        try
+        {
+            int dark = DarkMode ? 1 : 0;
+            if (DwmSetWindowAttribute(form.Handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int)) != 0)
+                DwmSetWindowAttribute(form.Handle, DwmwaUseImmersiveDarkModeLegacy, ref dark, sizeof(int));
+            int caption = ColorTranslator.ToWin32(DarkMode ? Paper : Color.FromArgb(246, 248, 243));
+            int text = ColorTranslator.ToWin32(DarkMode ? Ink : Color.FromArgb(35, 54, 45));
+            int border = ColorTranslator.ToWin32(DarkMode ? Line : Color.FromArgb(207, 220, 207));
+            DwmSetWindowAttribute(form.Handle, DwmwaCaptionColor, ref caption, sizeof(int));
+            DwmSetWindowAttribute(form.Handle, DwmwaTextColor, ref text, sizeof(int));
+            DwmSetWindowAttribute(form.Handle, DwmwaBorderColor, ref border, sizeof(int));
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
     }
     static void ApplyChildren(Control parent)
     {
@@ -144,6 +173,12 @@ internal static class Theme
             { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
             else
             { control.BackColor = Paper; control.ForeColor = Ink; }
+            if (control is ScrollableControl scrollable && scrollable.IsHandleCreated)
+            {
+                try { SetWindowTheme(scrollable.Handle, DarkMode ? "DarkMode_Explorer" : "Explorer", null); }
+                catch (DllNotFoundException) { }
+                catch (EntryPointNotFoundException) { }
+            }
             if (control is not DataGridView) ApplyChildren(control);
         }
     }
@@ -201,6 +236,7 @@ public sealed class MainForm : Form
                 BeginInvoke(new Action(Close));
             }
         };
+        Shown += (_, _) => Theme.Apply(this);
         KeyDown += (_, e) =>
         {
             if (e.Control && e.KeyCode == Keys.F) { search.Focus(); search.SelectAll(); e.SuppressKeyPress = true; }

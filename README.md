@@ -17,6 +17,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 - Check GitHub for the latest stable release and open its download page when an update is available.
 - Switch between light and dark themes; the choice is saved on this device.
 - Scale controls for high-DPI displays to keep text fully visible.
+- Match native scrollbars and window title bars to the selected theme, and include the Leafmark icon in the installed app.
 
 ## Getting started
 

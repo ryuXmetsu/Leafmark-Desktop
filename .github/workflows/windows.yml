@@ -22,18 +22,30 @@ jobs:
       - name: Test bookmark import and export
         run: dotnet run --project tests/LeafmarkTests.csproj
       - name: Publish Windows app
-        run: dotnet publish LeafmarkDesktop.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
-      - name: Package executable
+        run: dotnet publish LeafmarkDesktop.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o publish
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: choco install innosetup --version=6.7.1 --yes --no-progress --force --allow-downgrade
+      - name: Build Windows installer
+        shell: pwsh
+        run: ./installer/Build-Installer.ps1 -TargetRid "${{ matrix.runtime }}"
+      - name: Package portable executable
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath leafmark-desktop-${{ matrix.runtime }}.zip
       - uses: actions/upload-artifact@v4
         with:
           name: leafmark-desktop-${{ matrix.runtime }}
-          path: leafmark-desktop-${{ matrix.runtime }}.zip
-      - name: Attach ZIP to release
+          path: |
+            leafmark-desktop-${{ matrix.runtime }}.zip
+            installer-output/*.exe
+      - name: Attach packages to release
         if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$env:RELEASE_TAG" "leafmark-desktop-${{ matrix.runtime }}.zip"
+        run: |
+          $installer = Get-ChildItem installer-output/*.exe | Select-Object -First 1
+          if (!$installer) { throw "Installer missing" }
+          gh release upload "$env:RELEASE_TAG" "leafmark-desktop-${{ matrix.runtime }}.zip" $installer.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

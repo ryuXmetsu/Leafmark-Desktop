@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DesktopTargetFramework Condition="'$(DesktopTargetFramework)' == ''">net10.0</DesktopTargetFramework>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Models.cs" Link="Models.cs" />
+    <Compile Include="../BrowserImport.cs" Link="BrowserImport.cs" />
+  </ItemGroup>
+</Project>

@@ -26,7 +26,19 @@ For a standalone executable:
 dotnet publish LeafmarkDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ~~~
 
-The GitHub Actions workflow also builds ZIPs for Windows x64 and ARM64. Download them from the workflow run's artifacts or from a published GitHub release.
+The GitHub Actions workflow builds installers and portable ZIPs for Windows x64 and ARM64. Download them from a published GitHub release or the workflow run's artifacts.
+
+## Windows installer
+
+Download the setup executable matching your processor architecture from [Releases](https://github.com/ryuXmetsu/Leafmark-Desktop/releases). The installer adds a Start menu shortcut and an uninstaller. A desktop shortcut is optional. Installation is per user and leaves the local bookmark library in place when uninstalled.
+
+To build the installer locally, install Inno Setup 6.3 or newer, publish the app as shown above, then run the following command from the repository root.
+
+~~~powershell
+./installer/Build-Installer.ps1 -TargetRid win-x64
+~~~
+
+Use `win-arm64` for an ARM64 publish. The installer is written to `installer-output`. Release installers are currently unsigned.
 
 ## Workflow
 

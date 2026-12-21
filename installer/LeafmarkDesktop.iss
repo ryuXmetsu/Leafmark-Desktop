@@ -1,0 +1,53 @@
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
+#ifndef TargetRid
+  #define TargetRid "win-x64"
+#endif
+#ifndef PublishDir
+  #define PublishDir "..\publish"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\installer-output"
+#endif
+
+#if TargetRid == "win-arm64"
+  #define InstallArch "arm64"
+#elif TargetRid == "win-x64"
+  #define InstallArch "x64compatible"
+#else
+  #error Unsupported TargetRid
+#endif
+
+[Setup]
+AppId={{F59B9BBF-82F5-439A-A719-383E6C9E68AA}
+AppName=Leafmark Desktop
+AppVersion={#AppVersion}
+AppPublisher=Leafmark
+AppPublisherURL=https://github.com/ryuXmetsu/Leafmark-Desktop
+DefaultDirName={localappdata}\Programs\Leafmark Desktop
+DefaultGroupName=Leafmark Desktop
+PrivilegesRequired=lowest
+ArchitecturesAllowed={#InstallArch}
+ArchitecturesInstallIn64BitMode={#InstallArch}
+OutputDir={#OutputDir}
+OutputBaseFilename=leafmark-desktop-{#AppVersion}-{#TargetRid}-setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\LeafmarkDesktop.exe
+CloseApplications=yes
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+
+[Files]
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"
+Name: "{group}\Uninstall Leafmark Desktop"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\LeafmarkDesktop.exe"; Description: "Launch Leafmark Desktop"; Flags: nowait postinstall skipifsilent

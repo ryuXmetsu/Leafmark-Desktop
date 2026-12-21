@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 
 namespace LeafmarkDesktop;
 
 internal static class Theme
 {
+    static Bitmap? iconBitmap;
+    static Icon? appIcon;
+    static IntPtr iconHandle;
     public static readonly Color Ink = Color.FromArgb(35, 54, 45);
     public static readonly Color Muted = Color.FromArgb(98, 115, 103);
     public static readonly Color Dark = Color.FromArgb(25, 61, 47);
@@ -22,6 +26,49 @@ internal static class Theme
     public static Label Label(string text, float size, Color color, bool bold = false) =>
         new() { Text = text, AutoSize = true, ForeColor = color,
             Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular) };
+    public static Control LogoMark()
+    {
+        var mark = new Panel { Width = 44, Height = 44, Margin = new Padding(0, 2, 7, 0), BackColor = Color.Transparent };
+        mark.Paint += (_, e) => DrawLogo(e.Graphics);
+        return mark;
+    }
+    public static Icon AppIcon()
+    {
+        if (appIcon != null) return appIcon;
+        iconBitmap = new Bitmap(48, 48);
+        using (var g = Graphics.FromImage(iconBitmap)) { g.SmoothingMode = SmoothingMode.AntiAlias; g.ScaleTransform(48f / 44f, 48f / 44f); DrawLogo(g); }
+        iconHandle = iconBitmap.GetHicon();
+        appIcon = Icon.FromHandle(iconHandle);
+        return appIcon;
+    }
+    static void DrawLogo(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var dark = new Pen(Color.FromArgb(23, 62, 48), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(dark, 29, 29, 41, 41);
+        using var lens = new SolidBrush(Color.FromArgb(247, 248, 242));
+        using var ring = new Pen(Color.FromArgb(47, 105, 75), 3);
+        g.FillEllipse(lens, 2, 2, 31, 31); g.DrawEllipse(ring, 2, 2, 31, 31);
+        using var spiralPen = new Pen(Color.FromArgb(170, 197, 165), 1.1f);
+        using var spiral = new GraphicsPath();
+        spiral.AddBezier(18, 18, 18, 14, 24, 15, 24, 19);
+        spiral.AddBezier(24, 19, 24, 25, 15, 25, 13, 19);
+        spiral.AddBezier(13, 19, 11, 12, 22, 9, 27, 16);
+        g.DrawPath(spiralPen, spiral);
+        using var medallion = new SolidBrush(Color.FromArgb(234, 241, 220));
+        using var border = new Pen(Color.FromArgb(201, 218, 191), .7f) { DashPattern = new float[] { 1, 2 } };
+        g.FillEllipse(medallion, 11, 11, 14, 14); g.DrawEllipse(border, 11, 11, 14, 14);
+        var points = new PointF[10];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var angle = -Math.PI / 2 + i * Math.PI / 5;
+            var radius = i % 2 == 0 ? 8.2f : 3.8f;
+            points[i] = new PointF(18 + (float)Math.Cos(angle) * radius, 18 + (float)Math.Sin(angle) * radius);
+        }
+        using var star = new SolidBrush(Color.FromArgb(190, 225, 133));
+        using var outline = new Pen(Color.FromArgb(46, 101, 74), .7f);
+        g.FillPolygon(star, points); g.DrawPolygon(outline, points);
+    }
     public static void Grid(DataGridView grid)
     {
         grid.BackgroundColor = Color.White;
@@ -56,6 +103,7 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "Leafmark Desktop";
+        Icon = Theme.AppIcon();
         Font = new Font("Segoe UI", 10);
         BackColor = Theme.Paper;
         ForeColor = Theme.Ink;
@@ -64,7 +112,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 218));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 265));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.Controls.Add(BuildSidebar(), 0, 0);
         layout.Controls.Add(BuildMain(), 1, 0);
@@ -88,19 +136,22 @@ public sealed class MainForm : Form
     Control BuildSidebar()
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 24, 12, 16) };
-        panel.Controls.Add(Theme.Label("▰  Leafmark", 22, Theme.Lime, true));
+            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 18, 12, 12) };
+        var brand = new FlowLayoutPanel { Width = 235, Height = 46, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight };
+        brand.Controls.Add(Theme.LogoMark());
+        brand.Controls.Add(Theme.Label("Leafmark", 22, Theme.Lime, true));
+        panel.Controls.Add(brand);
         var sub = Theme.Label("DESKTOP", 9, Color.FromArgb(177, 201, 180), true);
-        sub.Margin = new Padding(3, 0, 0, 26); panel.Controls.Add(sub);
+        sub.Margin = new Padding(3, 0, 0, 14); panel.Controls.Add(sub);
         void Section(string text)
         {
             var label = Theme.Label(text, 9, Color.FromArgb(177, 201, 180), true);
-            label.Margin = new Padding(3, 18, 0, 6); panel.Controls.Add(label);
+            label.Margin = new Padding(3, 12, 0, 4); panel.Controls.Add(label);
         }
         void Side(string text, Action action)
         {
             var b = Theme.Button(text);
-            b.AutoSize = false; b.Width = 184; b.Height = 39; b.TextAlign = ContentAlignment.MiddleLeft;
+            b.AutoSize = false; b.Width = 230; b.Height = 36; b.TextAlign = ContentAlignment.MiddleLeft;
             b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
             b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
             b.Click += (_, _) => action(); panel.Controls.Add(b);
@@ -120,7 +171,7 @@ public sealed class MainForm : Form
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
         var local = Theme.Label("●  Stored on this device", 9, Color.FromArgb(177, 201, 180));
-        local.Margin = new Padding(3, 24, 0, 0); panel.Controls.Add(local);
+        local.Margin = new Padding(3, 14, 0, 0); panel.Controls.Add(local);
         return panel;
     }
     Control BuildMain()

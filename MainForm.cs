@@ -1,0 +1,290 @@
+using System.Diagnostics;
+
+namespace LeafmarkDesktop;
+
+internal static class Theme
+{
+    public static readonly Color Ink = Color.FromArgb(35, 54, 45);
+    public static readonly Color Muted = Color.FromArgb(98, 115, 103);
+    public static readonly Color Dark = Color.FromArgb(25, 61, 47);
+    public static readonly Color Green = Color.FromArgb(40, 91, 71);
+    public static readonly Color Lime = Color.FromArgb(214, 239, 157);
+    public static readonly Color Paper = Color.FromArgb(246, 248, 243);
+    public static readonly Color Line = Color.FromArgb(218, 227, 215);
+    public static Button Button(string text, bool primary = false)
+    {
+        var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat,
+            BackColor = primary ? Green : Color.White, ForeColor = primary ? Color.White : Ink,
+            Padding = new Padding(10, 6, 10, 6), Cursor = Cursors.Hand, Margin = new Padding(3) };
+        b.FlatAppearance.BorderColor = primary ? Green : Line;
+        return b;
+    }
+    public static Label Label(string text, float size, Color color, bool bold = false) =>
+        new() { Text = text, AutoSize = true, ForeColor = color,
+            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular) };
+    public static void Grid(DataGridView grid)
+    {
+        grid.BackgroundColor = Color.White;
+        grid.BorderStyle = BorderStyle.None;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grid.GridColor = Line;
+        grid.EnableHeadersVisualStyles = false;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(232, 240, 226);
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
+        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        grid.ColumnHeadersHeight = 38;
+        grid.RowTemplate.Height = 35;
+        grid.DefaultCellStyle.ForeColor = Ink;
+        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(218, 235, 197);
+        grid.DefaultCellStyle.SelectionForeColor = Ink;
+        grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 246);
+        grid.RowHeadersVisible = false;
+    }
+}
+
+public sealed class MainForm : Form
+{
+    readonly DataGridView grid = new();
+    readonly TextBox search = new();
+    readonly ComboBox folders = new();
+    readonly Label stats = Theme.Label("", 11, Theme.Muted);
+    readonly Label status = Theme.Label("", 9, Theme.Muted);
+    readonly Stack<List<Bookmark>> undo = new();
+    List<Bookmark> library = new();
+    bool refreshing;
+    readonly List<Button> actions = new();
+    public MainForm()
+    {
+        Text = "Leafmark Desktop";
+        Font = new Font("Segoe UI", 10);
+        BackColor = Theme.Paper;
+        ForeColor = Theme.Ink;
+        MinimumSize = new Size(850, 520);
+        Size = new Size(1120, 690);
+        StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 218));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.Controls.Add(BuildSidebar(), 0, 0);
+        layout.Controls.Add(BuildMain(), 1, 0);
+        Controls.Add(layout);
+        Load += (_, _) =>
+        {
+            try { library = LibraryStore.Load(); RefreshLibrary(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "The local library could not be opened. Its file has been left unchanged.\n\n" + ex.Message,
+                    "Leafmark Desktop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                BeginInvoke(new Action(Close));
+            }
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Control && e.KeyCode == Keys.F) { search.Focus(); search.SelectAll(); e.SuppressKeyPress = true; }
+            if (e.Control && e.KeyCode == Keys.Z && !search.Focused) { Undo(); e.SuppressKeyPress = true; }
+        };
+    }
+    Control BuildSidebar()
+    {
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 24, 12, 16) };
+        panel.Controls.Add(Theme.Label("▰  Leafmark", 22, Theme.Lime, true));
+        var sub = Theme.Label("DESKTOP", 9, Color.FromArgb(177, 201, 180), true);
+        sub.Margin = new Padding(3, 0, 0, 26); panel.Controls.Add(sub);
+        void Section(string text)
+        {
+            var label = Theme.Label(text, 9, Color.FromArgb(177, 201, 180), true);
+            label.Margin = new Padding(3, 18, 0, 6); panel.Controls.Add(label);
+        }
+        void Side(string text, Action action)
+        {
+            var b = Theme.Button(text);
+            b.AutoSize = false; b.Width = 184; b.Height = 39; b.TextAlign = ContentAlignment.MiddleLeft;
+            b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
+            b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
+            b.Click += (_, _) => action(); panel.Controls.Add(b);
+        }
+        Section("IMPORT");
+        Side("Browser profiles", ImportBrowsers);
+        Side("Bookmark files", ImportFiles);
+        Section("ORGANIZE");
+        Side("Find duplicates", ReviewDuplicates);
+        Side("Move to folder", MoveSelected);
+        Side("Edit bookmark", EditSelected);
+        Side("Remove selected", RemoveSelected);
+        Section("LIBRARY");
+        Side("Export HTML", Export);
+        Side("Undo last change", Undo);
+        var local = Theme.Label("●  Stored on this device", 9, Color.FromArgb(177, 201, 180));
+        local.Margin = new Padding(3, 24, 0, 0); panel.Controls.Add(local);
+        return panel;
+    }
+    Control BuildMain()
+    {
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 22, 24, 16),
+            ColumnCount = 1, RowCount = 5 };
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 83));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
+        var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        header.Controls.Add(Theme.Label("Bookmark library", 26, Theme.Ink, true));
+        header.Controls.Add(stats);
+        panel.Controls.Add(header, 0, 0);
+        var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+        search.Dock = DockStyle.Fill; search.Margin = new Padding(0, 8, 8, 8);
+        search.PlaceholderText = "Search titles, URLs, folders…";
+        search.TextChanged += (_, _) => RefreshLibrary();
+        folders.Dock = DockStyle.Fill; folders.DropDownStyle = ComboBoxStyle.DropDownList;
+        folders.Margin = new Padding(0, 8, 0, 8);
+        folders.SelectedIndexChanged += (_, _) => { if (!refreshing) BindRows(); };
+        filters.Controls.Add(search, 0, 0); filters.Controls.Add(folders, 1, 0);
+        panel.Controls.Add(filters, 0, 1);
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var import = Theme.Button("+ Import profiles", true);
+        import.Click += (_, _) => ImportBrowsers();
+        var dedupe = Theme.Button("Review duplicates");
+        dedupe.Click += (_, _) => ReviewDuplicates();
+        bar.Controls.Add(import); bar.Controls.Add(dedupe); panel.Controls.Add(bar, 0, 2);
+        grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false;
+        grid.AllowUserToDeleteRows = false; grid.MultiSelect = true; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.AutoGenerateColumns = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        Theme.Grid(grid);
+        foreach (var (property, title, weight) in new[] { ("Title", "Title", 30f), ("Url", "URL", 42f), ("Folder", "Folder", 18f), ("Source", "Source", 18f) })
+            grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = property, HeaderText = title, FillWeight = weight, MinimumWidth = 65 });
+        grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
+        panel.Controls.Add(grid, 0, 3);
+        status.Margin = new Padding(0, 7, 0, 0); panel.Controls.Add(status, 0, 4);
+        return panel;
+    }
+    List<Bookmark> Selected() => grid.SelectedRows.Cast<DataGridViewRow>()
+        .Select(r => r.DataBoundItem).OfType<Bookmark>().ToList();
+    void RefreshLibrary()
+    {
+        refreshing = true;
+        string? previous = folders.SelectedItem as string;
+        folders.Items.Clear(); folders.Items.Add("All folders");
+        foreach (string folder in library.Select(x => x.Folder).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x))
+            folders.Items.Add(folder);
+        folders.SelectedItem = previous != null && folders.Items.Contains(previous) ? previous : "All folders";
+        refreshing = false;
+        int groups = BookmarkRules.Duplicates(library).Count;
+        stats.Text = library.Count + " bookmarks   ·   " + library.Select(x => x.Folder).Distinct().Count() + " folders   ·   " + groups + " duplicate groups";
+        BindRows();
+    }
+    void BindRows()
+    {
+        if (refreshing) return;
+        string q = search.Text.Trim();
+        string? folder = folders.SelectedItem as string;
+        var rows = library.Where(x => (folder == null || folder == "All folders" || x.Folder == folder) &&
+            (q.Length == 0 || (x.Title + " " + x.Url + " " + x.Folder + " " + x.Source).Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+        grid.DataSource = rows;
+        status.Text = "Showing " + rows.Count + " of " + library.Count + " bookmarks   ·   Ctrl+F to search";
+    }
+    void Change(Action change)
+    {
+        var snapshot = library.Select(x => new Bookmark { Id=x.Id, Title=x.Title, Url=x.Url, Folder=x.Folder, Source=x.Source, Added=x.Added }).ToList();
+        try
+        {
+            change(); LibraryStore.Save(library); undo.Push(snapshot);
+            if (undo.Count > 20) { var recent = undo.Take(20).Reverse().ToArray(); undo.Clear(); foreach (var s in recent) undo.Push(s); }
+            RefreshLibrary();
+        }
+        catch (Exception ex) { library = snapshot; RefreshLibrary(); Error(ex); }
+    }
+    void Error(Exception ex) => MessageBox.Show(this, ex.Message, "Leafmark Desktop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    void Undo()
+    {
+        if (undo.Count == 0) { status.Text = "Nothing to undo."; return; }
+        var prior = undo.Peek();
+        try { LibraryStore.Save(prior); library = undo.Pop(); RefreshLibrary(); status.Text = "Last change undone."; }
+        catch (Exception ex) { Error(ex); }
+    }
+    async void ImportBrowsers()
+    {
+        var profiles = BrowserImport.Discover();
+        if (profiles.Count == 0) { MessageBox.Show(this, "No supported browser profiles were found. You can import bookmark files instead."); return; }
+        using var picker = new ProfilePicker(profiles);
+        if (picker.ShowDialog(this) != DialogResult.OK) return;
+        var selected = picker.SelectedProfiles;
+        await ImportBatch(() => selected.Select(p =>
+        {
+            try { return (BrowserImport.Read(p), ""); }
+            catch (Exception ex) { return (new List<Bookmark>(), p + ": " + ex.Message); }
+        }).ToList());
+    }
+    async void ImportFiles()
+    {
+        using var dialog = new OpenFileDialog { Title = "Import bookmark files", Multiselect = true,
+            Filter = "Bookmark exports (*.html;*.htm;*.json)|*.html;*.htm;*.json|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var files = dialog.FileNames;
+        await ImportBatch(() => files.Select(file =>
+        {
+            try { return (BookmarkFiles.Read(file), ""); }
+            catch (Exception ex) { return (new List<Bookmark>(), Path.GetFileName(file) + ": " + ex.Message); }
+        }).ToList());
+    }
+    async Task ImportBatch(Func<List<(List<Bookmark>, string)>> read)
+    {
+        Enabled = false; status.Text = "Reading bookmarks…"; UseWaitCursor = true;
+        try
+        {
+            var batches = await Task.Run(read);
+            var imported = batches.SelectMany(b => b.Item1).ToList();
+            var errors = batches.Select(b => b.Item2).Where(s => s.Length > 0).ToArray();
+            if (imported.Count > 0) Change(() => library.AddRange(imported));
+            status.Text = "Imported " + imported.Count + " bookmarks.";
+            if (errors.Length > 0) MessageBox.Show(this, string.Join("\n", errors), "Some imports failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex) { Error(ex); }
+        finally { Enabled = true; UseWaitCursor = false; }
+    }
+    void ReviewDuplicates()
+    {
+        var groups = BookmarkRules.Duplicates(library);
+        if (groups.Count == 0) { MessageBox.Show(this, "No duplicate URLs found."); return; }
+        using var dialog = new DuplicateReview(groups);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var ids = dialog.RemoveIds;
+        if (ids.Count > 0) Change(() => library.RemoveAll(x => ids.Contains(x.Id)));
+    }
+    void MoveSelected()
+    {
+        var selected = Selected(); if (selected.Count == 0) return;
+        using var input = new TextPrompt("Move to folder", "Folder path (use / between levels). Leave empty for root.", selected.Count == 1 ? selected[0].Folder : "");
+        if (input.ShowDialog(this) == DialogResult.OK)
+            Change(() => { foreach (var item in selected) item.Folder = input.Value.Trim(); });
+    }
+    void EditSelected()
+    {
+        var selected = Selected(); if (selected.Count != 1) { status.Text = "Select one bookmark to edit."; return; }
+        var item = selected[0];
+        using var editor = new BookmarkEditor(item);
+        if (editor.ShowDialog(this) == DialogResult.OK)
+            Change(() => { item.Title = editor.TitleValue; item.Url = editor.UrlValue; item.Folder = editor.FolderValue; });
+    }
+    void RemoveSelected()
+    {
+        var selected = Selected(); if (selected.Count == 0) return;
+        if (MessageBox.Show(this, "Remove " + selected.Count + " selected bookmarks from the local library?", "Remove bookmarks",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+        {
+            var ids = selected.Select(x => x.Id).ToHashSet();
+            Change(() => library.RemoveAll(x => ids.Contains(x.Id)));
+        }
+    }
+    void Export()
+    {
+        using var dialog = new SaveFileDialog { Title = "Export cleaned bookmarks", Filter = "Bookmark HTML (*.html)|*.html",
+            FileName = "leafmark-bookmarks.html" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try { BookmarkHtml.Write(dialog.FileName, library); status.Text = "Exported " + library.Count + " bookmarks."; }
+        catch (Exception ex) { Error(ex); }
+    }
+}

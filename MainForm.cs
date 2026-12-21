@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace LeafmarkDesktop;
 
@@ -91,6 +94,7 @@ internal static class Theme
 
 public sealed class MainForm : Form
 {
+    static readonly HttpClient UpdateClient = CreateUpdateClient();
     readonly DataGridView grid = new();
     readonly TextBox search = new();
     readonly ComboBox folders = new();
@@ -99,7 +103,15 @@ public sealed class MainForm : Form
     readonly Stack<List<Bookmark>> undo = new();
     List<Bookmark> library = new();
     bool refreshing;
+    bool checkingUpdates;
     readonly List<Button> actions = new();
+    static HttpClient CreateUpdateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LeafmarkDesktop", "1.0"));
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        return client;
+    }
     public MainForm()
     {
         Text = "Leafmark Desktop";
@@ -170,9 +182,56 @@ public sealed class MainForm : Form
         Section("LIBRARY");
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
+        Side("Check for updates", CheckForUpdates);
         var local = Theme.Label("●  Stored on this device", 9, Color.FromArgb(177, 201, 180));
         local.Margin = new Padding(3, 14, 0, 0); panel.Controls.Add(local);
         return panel;
+    }
+    async void CheckForUpdates()
+    {
+        if (checkingUpdates) return;
+        checkingUpdates = true;
+        UseWaitCursor = true;
+        try
+        {
+            using var response = await UpdateClient.GetAsync("https://api.github.com/repos/ryuXmetsu/Leafmark-Desktop/releases/latest");
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = document.RootElement;
+            var tag = root.GetProperty("tag_name").GetString() ?? "";
+            var releaseUrl = root.GetProperty("html_url").GetString() ?? "";
+            if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
+                throw new InvalidOperationException("GitHub returned a release version Leafmark could not read.");
+            if (!Uri.TryCreate(releaseUrl, UriKind.Absolute, out var releaseUri) ||
+                releaseUri.Host != "github.com" ||
+                !releaseUri.AbsolutePath.StartsWith("/ryuXmetsu/Leafmark-Desktop/releases/tag/", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("GitHub returned an invalid release download link.");
+
+            var current = typeof(MainForm).Assembly.GetName().Version ?? new Version(0, 0, 0);
+            var currentLabel = $"{current.Major}.{current.Minor}.{Math.Max(0, current.Build)}";
+            if (latest <= current)
+            {
+                MessageBox.Show(this, $"Leafmark Desktop is up to date (v{currentLabel}).", "Check for updates",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var choice = MessageBox.Show(this,
+                $"Leafmark Desktop v{latest} is available. You have v{currentLabel}.\n\nOpen the release page to download and install the update?",
+                "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (choice == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo(releaseUri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Leafmark Desktop could not check for updates. Check your internet connection and try again.\n\n" + ex.Message,
+                "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            UseWaitCursor = false;
+            checkingUpdates = false;
+        }
     }
     Control BuildMain()
     {

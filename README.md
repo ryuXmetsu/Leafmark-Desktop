@@ -14,6 +14,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 - Review duplicate groups before removing entries. Duplicate matching normalizes HTTP(S) URLs and ignores fragments.
 - Export the cleaned library as browser-importable HTML.
 - Undo up to 20 changes during the current session.
+- Check GitHub for the latest stable release and open its download page when an update is available.
 
 ## Getting started
 

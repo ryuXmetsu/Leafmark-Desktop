@@ -38,8 +38,8 @@ internal static class Theme
             Tag = color == Muted ? "muted" : color == Lime ? "brand-name" : null };
     public static Control LogoMark()
     {
-        var mark = new Panel { Width = 44, Height = 44, Margin = new Padding(0, 2, 7, 0), BackColor = Color.Transparent, Tag = "logo-mark" };
-        mark.Paint += (_, e) => DrawLogo(e.Graphics);
+        var mark = new Panel { Width = 52, Height = 52, Margin = new Padding(0, 2, 7, 0), BackColor = Color.Transparent, Tag = "logo-mark" };
+        mark.Paint += (_, e) => { e.Graphics.TranslateTransform(4, 4); DrawLogo(e.Graphics); };
         return mark;
     }
     public static Icon AppIcon()
@@ -126,6 +126,8 @@ internal static class Theme
             { control.BackColor = Color.Transparent; control.ForeColor = SidebarMuted; }
             else if (role == "sidebar-toggle")
             { control.BackColor = Color.Transparent; control.ForeColor = SidebarText; }
+            else if (role == "theme-toggle")
+            { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
             else if (role == "brand-name")
             { control.BackColor = Color.Transparent; control.ForeColor = Lime; }
             else if (role == "muted")
@@ -183,7 +185,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 265));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 320));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.Controls.Add(BuildSidebar(), 0, 0);
         layout.Controls.Add(BuildMain(), 1, 0);
@@ -208,23 +210,23 @@ public sealed class MainForm : Form
     Control BuildSidebar()
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 18, 12, 12), Tag = "sidebar" };
-        var brand = new FlowLayoutPanel { Width = 235, Height = 46, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
+            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(12, 12, 10, 8), Tag = "sidebar" };
+        var brand = new FlowLayoutPanel { Width = 280, Height = 56, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
         brand.Controls.Add(Theme.LogoMark());
-        brand.Controls.Add(Theme.Label("Leafmark", 22, Theme.Lime, true));
+        brand.Controls.Add(Theme.Label("Leafmark", 23, Theme.Lime, true));
         panel.Controls.Add(brand);
         var sub = Theme.Label("DESKTOP", 10, Theme.SidebarMuted, true); sub.Tag = "sidebar-muted";
-        sub.Margin = new Padding(3, 0, 0, 14); panel.Controls.Add(sub);
+        sub.Margin = new Padding(3, 0, 0, 8); panel.Controls.Add(sub);
         void Section(string text)
         {
             var label = Theme.Label(text, 10, Theme.SidebarMuted, true);
             label.Tag = "sidebar-muted";
-            label.Margin = new Padding(3, 12, 0, 4); panel.Controls.Add(label);
+            label.Margin = new Padding(3, 6, 0, 2); panel.Controls.Add(label);
         }
         void Side(string text, Action action)
         {
             var b = Theme.Button(text);
-            b.AutoSize = false; b.Width = 230; b.Height = 44; b.MinimumSize = new Size(230, 44); b.TextAlign = ContentAlignment.MiddleLeft;
+            b.AutoSize = false; b.Width = 280; b.Height = 50; b.MinimumSize = new Size(280, 50); b.Font = new Font("Segoe UI", 11f); b.TextAlign = ContentAlignment.MiddleLeft; b.AutoEllipsis = false;
             b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
             b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
             b.Tag = "sidebar-button";
@@ -238,7 +240,7 @@ public sealed class MainForm : Form
         Side("Find duplicates", ReviewDuplicates);
         Side("Move to folder", MoveSelected);
         Side("Flatten folders", FlattenFolders);
-        Side("Auto tags & descriptions", EnrichBookmarks);
+        Side("Auto tag & describe", EnrichBookmarks);
         Side("Edit bookmark", EditSelected);
         Side("Remove selected", RemoveSelected);
         Section("LIBRARY");
@@ -248,8 +250,9 @@ public sealed class MainForm : Form
         darkModeToggle.Text = "Dark mode";
         darkModeToggle.AutoSize = true;
         darkModeToggle.Checked = Theme.DarkMode;
-        darkModeToggle.Margin = new Padding(3, 12, 0, 0);
-        darkModeToggle.Tag = "sidebar-toggle";
+        darkModeToggle.Margin = new Padding(0, 5, 0, 0);
+        darkModeToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        darkModeToggle.Tag = "theme-toggle";
         darkModeToggle.CheckedChanged += (_, _) =>
         {
             Theme.DarkMode = darkModeToggle.Checked;
@@ -257,9 +260,8 @@ public sealed class MainForm : Form
             catch (Exception ex) { MessageBox.Show(this, "The theme preference could not be saved.\n\n" + ex.Message, "Dark mode", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             Theme.Apply(this);
         };
-        panel.Controls.Add(darkModeToggle);
         var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
-        local.Margin = new Padding(3, 14, 0, 0); panel.Controls.Add(local);
+        local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
         return panel;
     }
     async void CheckForUpdates()
@@ -314,12 +316,17 @@ public sealed class MainForm : Form
             ColumnCount = 1, RowCount = 5 };
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 83));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
-        var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        header.Controls.Add(Theme.Label("Bookmark library", 26, Theme.Ink, true));
-        header.Controls.Add(stats);
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Paper };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 76));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+        var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent };
+        heading.Controls.Add(Theme.Label("Bookmark library", 26, Theme.Ink, true));
+        heading.Controls.Add(stats);
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(darkModeToggle, 1, 0);
         panel.Controls.Add(header, 0, 0);
         var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
@@ -332,7 +339,7 @@ public sealed class MainForm : Form
         folders.SelectedIndexChanged += (_, _) => { if (!refreshing) BindRows(); };
         filters.Controls.Add(search, 0, 0); filters.Controls.Add(folders, 1, 0);
         panel.Controls.Add(filters, 0, 1);
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         var import = Theme.Button("+ Import profiles", true);
         import.Click += (_, _) => ImportBrowsers();
         var dedupe = Theme.Button("Review duplicates");

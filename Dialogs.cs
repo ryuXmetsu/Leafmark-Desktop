@@ -64,20 +64,29 @@ internal sealed class TextPrompt : Form
 
 internal sealed class BookmarkEditor : Form
 {
-    readonly TextBox title = new(), url = new(), folder = new();
+    readonly TextBox title = new(), url = new(), folder = new(), description = new(), tags = new();
     public string TitleValue => title.Text.Trim();
     public string UrlValue => url.Text.Trim();
     public string FolderValue => folder.Text.Trim();
+    public string DescriptionValue => description.Text.Trim();
+    public List<string> TagsValue => tags.Text.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     public BookmarkEditor(Bookmark item)
     {
-        DialogLayout.Setup(this, "Edit bookmark", 550, 325);
-        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
-        foreach (var (label, box, value) in new[] { ("Title", title, item.Title), ("URL", url, item.Url), ("Folder", folder, item.Folder) })
+        DialogLayout.Setup(this, "Edit bookmark", 590, 465);
+        var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 10 };
+        foreach (var (label, box, value) in new[]
+        {
+            ("Title", title, item.Title), ("URL", url, item.Url), ("Folder", folder, item.Folder),
+            ("Description", description, item.Description), ("Tags (comma separated)", tags, string.Join(", ", item.Tags))
+        })
         {
             fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
             fields.Controls.Add(Theme.Label(label, 10, Theme.Muted));
             fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-            box.Text = value; box.Dock = DockStyle.Fill; fields.Controls.Add(box);
+            box.Text = value; box.Dock = DockStyle.Fill;
+            if (box == description) { box.Multiline = true; box.Height = 54; box.ScrollBars = ScrollBars.Vertical; }
+            fields.Controls.Add(box);
         }
         var buttons = DialogLayout.Buttons(this, "Save", () =>
         {

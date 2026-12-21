@@ -111,6 +111,8 @@ public sealed class MainForm : Form
         Section("ORGANIZE");
         Side("Find duplicates", ReviewDuplicates);
         Side("Move to folder", MoveSelected);
+        Side("Flatten folders", FlattenFolders);
+        Side("Auto tags & descriptions", EnrichBookmarks);
         Side("Edit bookmark", EditSelected);
         Side("Remove selected", RemoveSelected);
         Section("LIBRARY");
@@ -126,7 +128,7 @@ public sealed class MainForm : Form
             ColumnCount = 1, RowCount = 5 };
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 83));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
         var header = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
@@ -149,12 +151,17 @@ public sealed class MainForm : Form
         import.Click += (_, _) => ImportBrowsers();
         var dedupe = Theme.Button("Review duplicates");
         dedupe.Click += (_, _) => ReviewDuplicates();
-        bar.Controls.Add(import); bar.Controls.Add(dedupe); panel.Controls.Add(bar, 0, 2);
+        var enrich = Theme.Button("✦ Auto tags & descriptions");
+        enrich.Click += (_, _) => EnrichBookmarks();
+        var flatten = Theme.Button("Flatten folders");
+        flatten.Click += (_, _) => FlattenFolders();
+        bar.Controls.Add(import); bar.Controls.Add(dedupe); bar.Controls.Add(enrich); bar.Controls.Add(flatten);
+        panel.Controls.Add(bar, 0, 2);
         grid.Dock = DockStyle.Fill; grid.ReadOnly = true; grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false; grid.MultiSelect = true; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.AutoGenerateColumns = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         Theme.Grid(grid);
-        foreach (var (property, title, weight) in new[] { ("Title", "Title", 30f), ("Url", "URL", 42f), ("Folder", "Folder", 18f), ("Source", "Source", 18f) })
+        foreach (var (property, title, weight) in new[] { ("Title", "Title", 22f), ("Url", "URL", 31f), ("Description", "Description", 25f), ("TagsText", "Tags", 18f), ("Folder", "Folder", 16f), ("Source", "Source", 14f) })
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = property, HeaderText = title, FillWeight = weight, MinimumWidth = 65 });
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
         panel.Controls.Add(grid, 0, 3);
@@ -182,13 +189,13 @@ public sealed class MainForm : Form
         string q = search.Text.Trim();
         string? folder = folders.SelectedItem as string;
         var rows = library.Where(x => (folder == null || folder == "All folders" || x.Folder == folder) &&
-            (q.Length == 0 || (x.Title + " " + x.Url + " " + x.Folder + " " + x.Source).Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+            (q.Length == 0 || (x.Title + " " + x.Url + " " + x.Description + " " + string.Join(" ", x.Tags) + " " + x.Folder + " " + x.Source).Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
         grid.DataSource = rows;
         status.Text = "Showing " + rows.Count + " of " + library.Count + " bookmarks   ·   Ctrl+F to search";
     }
     void Change(Action change)
     {
-        var snapshot = library.Select(x => new Bookmark { Id=x.Id, Title=x.Title, Url=x.Url, Folder=x.Folder, Source=x.Source, Added=x.Added }).ToList();
+        var snapshot = library.Select(x => new Bookmark { Id=x.Id, Title=x.Title, Url=x.Url, Folder=x.Folder, Source=x.Source, Added=x.Added, Description=x.Description, Tags=x.Tags.ToList() }).ToList();
         try
         {
             change(); LibraryStore.Save(library); undo.Push(snapshot);
@@ -261,13 +268,35 @@ public sealed class MainForm : Form
         if (input.ShowDialog(this) == DialogResult.OK)
             Change(() => { foreach (var item in selected) item.Folder = input.Value.Trim(); });
     }
+    void FlattenFolders()
+    {
+        int count = library.Count(x => !string.IsNullOrWhiteSpace(x.Folder));
+        if (count == 0) { status.Text = "All bookmarks are already in one place."; return; }
+        if (MessageBox.Show(this, $"Remove folder paths from {count} bookmarks? The bookmarks and their metadata will stay in your library.",
+            "Flatten folders", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        Change(() => { foreach (var item in library) item.Folder = ""; });
+        status.Text = $"Flattened folders for {count} bookmarks.";
+    }
+    void EnrichBookmarks()
+    {
+        var target = Selected();
+        if (target.Count == 0) target = library;
+        int missing = target.Count(x => string.IsNullOrWhiteSpace(x.Description) || x.Tags.Count == 0);
+        if (missing == 0) { status.Text = "Selected bookmarks already have descriptions and tags."; return; }
+        if (MessageBox.Show(this,
+            $"Generate local suggestions for missing descriptions and tags on {missing} bookmarks? Existing descriptions and tags will be kept.",
+            "Auto tags and descriptions", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        Change(() => BookmarkEnrichment.FillMissing(target));
+        status.Text = $"Added descriptions or tags to {missing} bookmarks.";
+    }
     void EditSelected()
     {
         var selected = Selected(); if (selected.Count != 1) { status.Text = "Select one bookmark to edit."; return; }
         var item = selected[0];
         using var editor = new BookmarkEditor(item);
         if (editor.ShowDialog(this) == DialogResult.OK)
-            Change(() => { item.Title = editor.TitleValue; item.Url = editor.UrlValue; item.Folder = editor.FolderValue; });
+            Change(() => { item.Title = editor.TitleValue; item.Url = editor.UrlValue; item.Folder = editor.FolderValue;
+                item.Description = editor.DescriptionValue; item.Tags = editor.TagsValue; });
     }
     void RemoveSelected()
     {

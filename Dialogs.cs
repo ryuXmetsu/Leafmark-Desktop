@@ -5,6 +5,8 @@ internal static class DialogLayout
     public static void Setup(Form form, string title, int width, int height)
     {
         form.Text = title; form.Size = new Size(width, height);
+        form.AutoScaleDimensions = new SizeF(96F, 96F);
+        form.AutoScaleMode = AutoScaleMode.Dpi;
         form.StartPosition = FormStartPosition.CenterParent;
         form.MinimizeBox = false; form.MaximizeBox = false;
         form.BackColor = Theme.Paper; form.ForeColor = Theme.Ink;
@@ -83,9 +85,9 @@ internal sealed class BookmarkEditor : Form
             ("Description", description, item.Description), ("Tags (comma separated)", tags, string.Join(", ", item.Tags))
         })
         {
-            fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
+            fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
             fields.Controls.Add(Theme.Label(label, 10, Theme.Muted));
-            fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             box.Text = value; box.Dock = DockStyle.Fill;
             if (box == description) { box.Multiline = true; box.Height = 54; box.ScrollBars = ScrollBars.Vertical; }
             fields.Controls.Add(box);

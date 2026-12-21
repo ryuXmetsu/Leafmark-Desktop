@@ -16,6 +16,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 - Undo up to 20 changes during the current session.
 - Check GitHub for the latest stable release and open its download page when an update is available.
 - Switch between light and dark themes; the choice is saved on this device.
+- Scale controls for high-DPI displays to keep text fully visible.
 
 ## Getting started
 

@@ -91,8 +91,8 @@ internal static class Theme
         grid.ColumnHeadersDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(39, 52, 44) : Color.FromArgb(232, 240, 226);
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-        grid.ColumnHeadersHeight = 40;
-        grid.RowTemplate.Height = 38;
+        grid.ColumnHeadersHeight = 44;
+        grid.RowTemplate.Height = 44;
         grid.DefaultCellStyle.BackColor = Surface;
         grid.DefaultCellStyle.ForeColor = Ink;
         grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(56, 79, 63) : Color.FromArgb(218, 235, 197);
@@ -173,6 +173,8 @@ public sealed class MainForm : Form
         Theme.DarkMode = AppSettings.LoadDarkMode();
         Text = "Leafmark Desktop";
         Icon = Theme.AppIcon();
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 10.5f);
         BackColor = Theme.Paper;
         ForeColor = Theme.Ink;
@@ -222,7 +224,7 @@ public sealed class MainForm : Form
         void Side(string text, Action action)
         {
             var b = Theme.Button(text);
-            b.AutoSize = false; b.Width = 230; b.Height = 36; b.TextAlign = ContentAlignment.MiddleLeft;
+            b.AutoSize = false; b.Width = 230; b.Height = 44; b.MinimumSize = new Size(230, 44); b.TextAlign = ContentAlignment.MiddleLeft;
             b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
             b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
             b.Tag = "sidebar-button";

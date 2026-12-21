@@ -6,6 +6,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 
 - Discover Chrome, Edge, Brave, Chromium, Vivaldi, Opera, and Firefox profiles in their standard locations.
 - Import Netscape bookmark HTML, Chromium Bookmarks JSON, and Firefox bookmark JSON exports.
+- Import Firefox bookmark backup files directly, including compressed `.jsonlz4` backups.
 - Search by title, URL, folder, or source. Filter by folder.
 - Edit titles and URLs, move multiple bookmarks to a folder, and remove selected entries.
 - Generate local descriptions and tags from bookmark titles and URLs, either for selected bookmarks or for the whole library.
@@ -44,7 +45,7 @@ Use `win-arm64` for an ARM64 publish. The installer is written to `installer-out
 
 ## Workflow
 
-1. Choose **Browser profiles** and select the profiles to copy, or choose **Bookmark files** to import exports.
+1. Choose **Firefox backup file** to open a Firefox `.jsonlz4`, JSON, or HTML backup, or choose **Browser profiles** or **Bookmark files**.
 2. Search or filter the library. Select rows to edit, move, or remove bookmarks.
 3. Choose **Find duplicates** and review the checked entries. At least one entry in each group must remain.
 4. Choose **Auto tags & descriptions** to fill missing metadata. Existing descriptions and tags are kept.
@@ -55,7 +56,7 @@ Automatic descriptions and tags are generated locally from each bookmark's title
 
 Browser profile files are opened for reading. Leafmark Desktop never writes changes back to a browser profile. To use the cleaned file in a browser, import it through that browser's bookmark manager. Browsers may merge imported bookmarks with existing ones, so back up your existing bookmarks first.
 
-Firefox reads the profile's SQLite database. If a profile is locked or inaccessible, close Firefox and retry, or import an HTML export. Only HTTP and HTTPS bookmarks are imported. Compressed Firefox `jsonlz4` backups are not supported.
+Firefox profile import reads the profile's SQLite database. If a profile is locked or inaccessible, close Firefox and retry, or import a bookmark backup file. Firefox compressed `.jsonlz4` backups and JSON/HTML exports are supported. Only HTTP and HTTPS bookmarks are imported.
 
 ## Local data
 

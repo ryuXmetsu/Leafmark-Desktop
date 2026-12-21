@@ -107,6 +107,7 @@ public sealed class MainForm : Form
         }
         Section("IMPORT");
         Side("Browser profiles", ImportBrowsers);
+        Side("Firefox backup file", ImportFirefoxFile);
         Side("Bookmark files", ImportFiles);
         Section("ORGANIZE");
         Side("Find duplicates", ReviewDuplicates);
@@ -229,6 +230,22 @@ public sealed class MainForm : Form
     {
         using var dialog = new OpenFileDialog { Title = "Import bookmark files", Multiselect = true,
             Filter = "Bookmark exports (*.html;*.htm;*.json)|*.html;*.htm;*.json|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var files = dialog.FileNames;
+        await ImportBatch(() => files.Select(file =>
+        {
+            try { return (BookmarkFiles.Read(file), ""); }
+            catch (Exception ex) { return (new List<Bookmark>(), Path.GetFileName(file) + ": " + ex.Message); }
+        }).ToList());
+    }
+    async void ImportFirefoxFile()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Import Firefox bookmark backup",
+            Multiselect = true,
+            Filter = "Firefox bookmark backups (*.jsonlz4;*.json;*.html;*.htm)|*.jsonlz4;*.json;*.html;*.htm|All files (*.*)|*.*"
+        };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         var files = dialog.FileNames;
         await ImportBatch(() => files.Select(file =>

@@ -265,9 +265,17 @@ public static class BookmarkFiles
 {
     public static List<Bookmark> Read(string file)
     {
-        if (!Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
+        string extension = Path.GetExtension(file);
+        if (extension.Equals(".jsonlz4", StringComparison.OrdinalIgnoreCase))
+            return ReadJson(file, DecodeFirefoxBackup(File.ReadAllBytes(file)));
+        if (!extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
             return BookmarkHtml.Read(file);
-        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        return ReadJson(file, File.ReadAllText(file));
+    }
+
+    static List<Bookmark> ReadJson(string file, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
         var result = new List<Bookmark>();
         string Get(JsonElement node, string key) => node.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         void Walk(JsonElement node, string folder)
@@ -298,5 +306,52 @@ public static class BookmarkFiles
             foreach (var child in children.EnumerateArray()) Walk(child, "");
         else throw new InvalidDataException("This JSON file is not a supported bookmark export.");
         return result;
+    }
+
+    static string DecodeFirefoxBackup(byte[] bytes)
+    {
+        byte[] magic = Encoding.ASCII.GetBytes("mozLz40\0");
+        if (bytes.Length < 12 || !bytes.AsSpan(0, 8).SequenceEqual(magic))
+            throw new InvalidDataException("This is not a Firefox .jsonlz4 backup.");
+        uint declaredSize = BitConverter.ToUInt32(bytes, 8);
+        if (declaredSize == 0 || declaredSize > 512 * 1024 * 1024)
+            throw new InvalidDataException("The Firefox backup has an invalid or oversized uncompressed length.");
+        byte[] output = new byte[(int)declaredSize];
+        int source = 12, target = 0;
+
+        int ExtendedLength(int length)
+        {
+            if (length != 15) return length;
+            byte next;
+            do
+            {
+                if (source >= bytes.Length) throw new InvalidDataException("The Firefox backup ended inside an LZ4 length.");
+                next = bytes[source++];
+                length = checked(length + next);
+            } while (next == 255);
+            return length;
+        }
+
+        while (source < bytes.Length)
+        {
+            byte token = bytes[source++];
+            int literals = ExtendedLength(token >> 4);
+            if (literals > bytes.Length - source || literals > output.Length - target)
+                throw new InvalidDataException("The Firefox backup contains an invalid LZ4 literal range.");
+            Buffer.BlockCopy(bytes, source, output, target, literals);
+            source += literals;
+            target += literals;
+            if (source == bytes.Length) break;
+            if (source + 2 > bytes.Length) throw new InvalidDataException("The Firefox backup ended inside an LZ4 match.");
+            int offset = bytes[source] | bytes[source + 1] << 8;
+            source += 2;
+            if (offset == 0 || offset > target) throw new InvalidDataException("The Firefox backup contains an invalid LZ4 offset.");
+            int match = checked(ExtendedLength(token & 0x0f) + 4);
+            if (match > output.Length - target) throw new InvalidDataException("The Firefox backup expands beyond its declared size.");
+            for (int i = 0; i < match; i++) output[target + i] = output[target + i - offset];
+            target += match;
+        }
+        if (target != output.Length) throw new InvalidDataException("The Firefox backup length does not match its header.");
+        return new UTF8Encoding(false, true).GetString(output);
     }
 }

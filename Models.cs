@@ -37,6 +37,28 @@ public static class LibraryStore
     }
 }
 
+public static class AppSettings
+{
+    static string FilePath => Path.Combine(LibraryStore.DirectoryPath, "settings.json");
+    public static bool LoadDarkMode()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return false;
+            using var document = JsonDocument.Parse(File.ReadAllText(FilePath));
+            return document.RootElement.TryGetProperty("darkMode", out var value) && value.ValueKind == JsonValueKind.True;
+        }
+        catch { return false; }
+    }
+    public static void SaveDarkMode(bool enabled)
+    {
+        Directory.CreateDirectory(LibraryStore.DirectoryPath);
+        var temporaryPath = FilePath + ".tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new { darkMode = enabled }));
+        File.Move(temporaryPath, FilePath, true);
+    }
+}
+
 public static class BookmarkRules
 {
     public static bool IsWebUrl(string value) =>

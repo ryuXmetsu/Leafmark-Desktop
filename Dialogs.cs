@@ -43,6 +43,7 @@ internal sealed class ProfilePicker : Form
             DialogResult = DialogResult.OK;
         });
         Controls.Add(list); Controls.Add(label); Controls.Add(buttons);
+        Theme.Apply(this);
     }
 }
 
@@ -58,6 +59,7 @@ internal sealed class TextPrompt : Form
         input.Text = initial; input.Dock = DockStyle.Top;
         var buttons = DialogLayout.Buttons(this, "Save", () => DialogResult = DialogResult.OK);
         Controls.Add(input); Controls.Add(label); Controls.Add(buttons);
+        Theme.Apply(this);
         Shown += (_, _) => { input.Focus(); input.SelectAll(); };
     }
 }
@@ -95,6 +97,7 @@ internal sealed class BookmarkEditor : Form
             DialogResult = DialogResult.OK;
         });
         Controls.Add(fields); Controls.Add(buttons);
+        Theme.Apply(this);
     }
 }
 
@@ -124,6 +127,7 @@ internal sealed class DuplicateReview : Form
             }
         var buttons = DialogLayout.Buttons(this, "Remove checked", Apply);
         Controls.Add(grid); Controls.Add(label); Controls.Add(buttons);
+        Theme.Apply(this);
     }
     void Apply()
     {

@@ -11,27 +11,34 @@ internal static class Theme
     static Bitmap? iconBitmap;
     static Icon? appIcon;
     static IntPtr iconHandle;
-    public static readonly Color Ink = Color.FromArgb(35, 54, 45);
-    public static readonly Color Muted = Color.FromArgb(98, 115, 103);
-    public static readonly Color Dark = Color.FromArgb(25, 61, 47);
-    public static readonly Color Green = Color.FromArgb(40, 91, 71);
-    public static readonly Color Lime = Color.FromArgb(214, 239, 157);
-    public static readonly Color Paper = Color.FromArgb(246, 248, 243);
-    public static readonly Color Line = Color.FromArgb(218, 227, 215);
+    public static bool DarkMode { get; set; }
+    public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
+    public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
+    public static Color Dark => DarkMode ? Color.FromArgb(15, 27, 21) : Color.FromArgb(25, 61, 47);
+    public static Color Green => DarkMode ? Color.FromArgb(50, 103, 75) : Color.FromArgb(40, 91, 71);
+    public static Color Lime => Color.FromArgb(214, 239, 157);
+    public static Color Paper => DarkMode ? Color.FromArgb(24, 31, 27) : Color.FromArgb(246, 248, 243);
+    public static Color Surface => DarkMode ? Color.FromArgb(33, 43, 37) : Color.White;
+    public static Color Line => DarkMode ? Color.FromArgb(61, 75, 65) : Color.FromArgb(207, 220, 207);
+    public static Color SidebarText => Color.FromArgb(238, 245, 239);
+    public static Color SidebarMuted => Color.FromArgb(188, 207, 191);
+    public static Color SidebarButton => DarkMode ? Color.FromArgb(34, 55, 43) : Color.FromArgb(39, 78, 60);
     public static Button Button(string text, bool primary = false)
     {
         var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Green : Color.White, ForeColor = primary ? Color.White : Ink,
+            BackColor = primary ? Green : Surface, ForeColor = primary ? Color.White : Ink,
             Padding = new Padding(10, 6, 10, 6), Cursor = Cursors.Hand, Margin = new Padding(3) };
         b.FlatAppearance.BorderColor = primary ? Green : Line;
+        if (primary) b.Tag = "primary-button";
         return b;
     }
     public static Label Label(string text, float size, Color color, bool bold = false) =>
         new() { Text = text, AutoSize = true, ForeColor = color,
-            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular) };
+            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
+            Tag = color == Muted ? "muted" : color == Lime ? "brand-name" : null };
     public static Control LogoMark()
     {
-        var mark = new Panel { Width = 44, Height = 44, Margin = new Padding(0, 2, 7, 0), BackColor = Color.Transparent };
+        var mark = new Panel { Width = 44, Height = 44, Margin = new Padding(0, 2, 7, 0), BackColor = Color.Transparent, Tag = "logo-mark" };
         mark.Paint += (_, e) => DrawLogo(e.Graphics);
         return mark;
     }
@@ -50,7 +57,9 @@ internal static class Theme
         using var dark = new Pen(Color.FromArgb(23, 62, 48), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawLine(dark, 29, 29, 41, 41);
         using var lens = new SolidBrush(Color.FromArgb(247, 248, 242));
+        using var contrast = new Pen(Color.FromArgb(214, 239, 157), 5);
         using var ring = new Pen(Color.FromArgb(47, 105, 75), 3);
+        g.DrawEllipse(contrast, 1, 1, 33, 33);
         g.FillEllipse(lens, 2, 2, 31, 31); g.DrawEllipse(ring, 2, 2, 31, 31);
         using var spiralPen = new Pen(Color.FromArgb(170, 197, 165), 1.1f);
         using var spiral = new GraphicsPath();
@@ -74,21 +83,67 @@ internal static class Theme
     }
     public static void Grid(DataGridView grid)
     {
-        grid.BackgroundColor = Color.White;
+        grid.BackgroundColor = Surface;
         grid.BorderStyle = BorderStyle.None;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.GridColor = Line;
         grid.EnableHeadersVisualStyles = false;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(232, 240, 226);
+        grid.ColumnHeadersDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(39, 52, 44) : Color.FromArgb(232, 240, 226);
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
-        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        grid.ColumnHeadersHeight = 38;
-        grid.RowTemplate.Height = 35;
+        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        grid.ColumnHeadersHeight = 40;
+        grid.RowTemplate.Height = 38;
+        grid.DefaultCellStyle.BackColor = Surface;
         grid.DefaultCellStyle.ForeColor = Ink;
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(218, 235, 197);
+        grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(56, 79, 63) : Color.FromArgb(218, 235, 197);
         grid.DefaultCellStyle.SelectionForeColor = Ink;
-        grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 246);
+        grid.AlternatingRowsDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(29, 39, 33) : Color.FromArgb(248, 250, 246);
         grid.RowHeadersVisible = false;
+    }
+    public static void Apply(Control root)
+    {
+        root.BackColor = Paper;
+        root.ForeColor = Ink;
+        ApplyChildren(root);
+    }
+    static void ApplyChildren(Control parent)
+    {
+        foreach (Control control in parent.Controls)
+        {
+            var role = control.Tag as string;
+            if (role == "sidebar")
+            { control.BackColor = Dark; control.ForeColor = SidebarText; }
+            else if (role == "sidebar-brand-row")
+            { control.BackColor = Color.Transparent; control.ForeColor = SidebarText; }
+            else if (role == "logo-mark")
+            { control.BackColor = Color.Transparent; }
+            else if (role == "sidebar-button" && control is Button sideButton)
+            {
+                sideButton.BackColor = SidebarButton; sideButton.ForeColor = SidebarText;
+                sideButton.FlatAppearance.BorderColor = DarkMode ? Color.FromArgb(57, 78, 64) : Color.FromArgb(62, 99, 75);
+            }
+            else if (role == "sidebar-muted")
+            { control.BackColor = Color.Transparent; control.ForeColor = SidebarMuted; }
+            else if (role == "sidebar-toggle")
+            { control.BackColor = Color.Transparent; control.ForeColor = SidebarText; }
+            else if (role == "brand-name")
+            { control.BackColor = Color.Transparent; control.ForeColor = Lime; }
+            else if (role == "muted")
+            { control.BackColor = Color.Transparent; control.ForeColor = Muted; }
+            else if (role == "primary-button" && control is Button primary)
+            { primary.BackColor = Green; primary.ForeColor = Color.White; primary.FlatAppearance.BorderColor = Green; }
+            else if (control is Button button)
+            { button.BackColor = Surface; button.ForeColor = Ink; button.FlatAppearance.BorderColor = Line; }
+            else if (control is TextBox || control is ComboBox || control is CheckedListBox)
+            { control.BackColor = Surface; control.ForeColor = Ink; }
+            else if (control is DataGridView grid)
+            { Grid(grid); }
+            else if (control is Label)
+            { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
+            else
+            { control.BackColor = Paper; control.ForeColor = Ink; }
+            if (control is not DataGridView) ApplyChildren(control);
+        }
     }
 }
 
@@ -98,6 +153,7 @@ public sealed class MainForm : Form
     readonly DataGridView grid = new();
     readonly TextBox search = new();
     readonly ComboBox folders = new();
+    readonly CheckBox darkModeToggle = new();
     readonly Label stats = Theme.Label("", 11, Theme.Muted);
     readonly Label status = Theme.Label("", 9, Theme.Muted);
     readonly Stack<List<Bookmark>> undo = new();
@@ -114,9 +170,10 @@ public sealed class MainForm : Form
     }
     public MainForm()
     {
+        Theme.DarkMode = AppSettings.LoadDarkMode();
         Text = "Leafmark Desktop";
         Icon = Theme.AppIcon();
-        Font = new Font("Segoe UI", 10);
+        Font = new Font("Segoe UI", 10.5f);
         BackColor = Theme.Paper;
         ForeColor = Theme.Ink;
         MinimumSize = new Size(850, 520);
@@ -129,6 +186,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(BuildSidebar(), 0, 0);
         layout.Controls.Add(BuildMain(), 1, 0);
         Controls.Add(layout);
+        Theme.Apply(this);
         Load += (_, _) =>
         {
             try { library = LibraryStore.Load(); RefreshLibrary(); }
@@ -148,16 +206,17 @@ public sealed class MainForm : Form
     Control BuildSidebar()
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 18, 12, 12) };
-        var brand = new FlowLayoutPanel { Width = 235, Height = 46, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight };
+            WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(16, 18, 12, 12), Tag = "sidebar" };
+        var brand = new FlowLayoutPanel { Width = 235, Height = 46, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
         brand.Controls.Add(Theme.LogoMark());
         brand.Controls.Add(Theme.Label("Leafmark", 22, Theme.Lime, true));
         panel.Controls.Add(brand);
-        var sub = Theme.Label("DESKTOP", 9, Color.FromArgb(177, 201, 180), true);
+        var sub = Theme.Label("DESKTOP", 10, Theme.SidebarMuted, true); sub.Tag = "sidebar-muted";
         sub.Margin = new Padding(3, 0, 0, 14); panel.Controls.Add(sub);
         void Section(string text)
         {
-            var label = Theme.Label(text, 9, Color.FromArgb(177, 201, 180), true);
+            var label = Theme.Label(text, 10, Theme.SidebarMuted, true);
+            label.Tag = "sidebar-muted";
             label.Margin = new Padding(3, 12, 0, 4); panel.Controls.Add(label);
         }
         void Side(string text, Action action)
@@ -166,6 +225,7 @@ public sealed class MainForm : Form
             b.AutoSize = false; b.Width = 230; b.Height = 36; b.TextAlign = ContentAlignment.MiddleLeft;
             b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
             b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
+            b.Tag = "sidebar-button";
             b.Click += (_, _) => action(); panel.Controls.Add(b);
         }
         Section("IMPORT");
@@ -183,7 +243,20 @@ public sealed class MainForm : Form
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
         Side("Check for updates", CheckForUpdates);
-        var local = Theme.Label("●  Stored on this device", 9, Color.FromArgb(177, 201, 180));
+        darkModeToggle.Text = "Dark mode";
+        darkModeToggle.AutoSize = true;
+        darkModeToggle.Checked = Theme.DarkMode;
+        darkModeToggle.Margin = new Padding(3, 12, 0, 0);
+        darkModeToggle.Tag = "sidebar-toggle";
+        darkModeToggle.CheckedChanged += (_, _) =>
+        {
+            Theme.DarkMode = darkModeToggle.Checked;
+            try { AppSettings.SaveDarkMode(Theme.DarkMode); }
+            catch (Exception ex) { MessageBox.Show(this, "The theme preference could not be saved.\n\n" + ex.Message, "Dark mode", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            Theme.Apply(this);
+        };
+        panel.Controls.Add(darkModeToggle);
+        var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
         local.Margin = new Padding(3, 14, 0, 0); panel.Controls.Add(local);
         return panel;
     }

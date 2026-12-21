@@ -15,6 +15,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 - Export the cleaned library as browser-importable HTML.
 - Undo up to 20 changes during the current session.
 - Check GitHub for the latest stable release and open its download page when an update is available.
+- Switch between light and dark themes; the choice is saved on this device.
 
 ## Getting started
 

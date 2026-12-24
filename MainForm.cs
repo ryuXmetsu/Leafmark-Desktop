@@ -324,9 +324,12 @@ public sealed class MainForm : Form
             }
             if (!automatic && MessageBox.Show(this, $"Download and install Leafmark v{release.Version}? The app will close to install the update.",
                 "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
-            var progress = new Progress<int>(n => status.Text = $"Downloading update… {n}%");
-            await DesktopUpdater.DownloadAndInstallAsync(release, progress);
-            status.Text = "Starting installer…";
+            using var download = new UpdateDownloadDialog(release);
+            if (download.ShowDialog(this) != DialogResult.OK)
+            {
+                if (download.Failure != null) throw download.Failure;
+                return;
+            }
             Close();
         }
         catch (Exception ex)

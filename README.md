@@ -14,7 +14,7 @@ A local Windows bookmark organizer for importing, reviewing, organizing, and ded
 - Review duplicate groups before removing entries. Duplicate matching normalizes HTTP(S) URLs and ignores fragments.
 - Export the cleaned library as browser-importable HTML.
 - Undo up to 20 changes during the current session.
-- Check GitHub for the latest stable release and open its download page when an update is available.
+- Download and install updates from GitHub, with optional automatic installation on startup.
 - Switch between light and dark themes; the choice is saved on this device.
 - Scale controls for high-DPI displays to keep text fully visible.
 - Match native scrollbars and window title bars to the selected theme, and include the Leafmark icon in the installed app.
@@ -73,3 +73,9 @@ dotnet run --project tests/LeafmarkTests.csproj
 ~~~
 
 The tests cover HTML round trips, URL matching, Chromium JSON, Firefox JSON, and a synthetic Firefox SQLite database on Windows.
+
+## Version 2.0
+
+Use **Check dead links** to check the local library. HTTP 404 and 410 responses are marked dead. Timeouts, connection failures and other unexpected responses are marked for review. Select entries in the results dialog to remove them. The local library remains unchanged until you confirm. Link checks contact the saved websites.
+
+Use **Check for updates** to download and launch the matching Windows installer. Enable **Install updates automatically** to check on startup and install available updates without a prompt. Leafmark closes when the installer starts. Automatic updates are off by default.

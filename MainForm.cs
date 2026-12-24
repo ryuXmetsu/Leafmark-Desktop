@@ -18,22 +18,22 @@ internal static class Theme
     public static bool DarkMode { get; set; }
     public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
     public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
-    public static Color Dark => DarkMode ? Color.FromArgb(15, 27, 21) : Color.FromArgb(25, 61, 47);
-    public static Color Green => DarkMode ? Color.FromArgb(50, 103, 75) : Color.FromArgb(40, 91, 71);
+    public static Color Dark => DarkMode ? Color.FromArgb(25, 30, 34) : Color.FromArgb(237, 242, 239);
+    public static Color Green => DarkMode ? Color.FromArgb(55, 112, 82) : Color.FromArgb(38, 103, 72);
     public static Color Lime => Color.FromArgb(214, 239, 157);
-    public static Color Paper => DarkMode ? Color.FromArgb(24, 31, 27) : Color.FromArgb(246, 248, 243);
-    public static Color Surface => DarkMode ? Color.FromArgb(33, 43, 37) : Color.White;
+    public static Color Paper => DarkMode ? Color.FromArgb(28, 33, 36) : Color.FromArgb(245, 247, 245);
+    public static Color Surface => DarkMode ? Color.FromArgb(37, 44, 42) : Color.White;
     public static Color Line => DarkMode ? Color.FromArgb(61, 75, 65) : Color.FromArgb(207, 220, 207);
-    public static Color SidebarText => Color.FromArgb(238, 245, 239);
-    public static Color SidebarMuted => Color.FromArgb(188, 207, 191);
-    public static Color SidebarButton => DarkMode ? Color.FromArgb(34, 55, 43) : Color.FromArgb(39, 78, 60);
+    public static Color SidebarText => DarkMode ? Color.FromArgb(235, 239, 237) : Color.FromArgb(31, 49, 39);
+    public static Color SidebarMuted => DarkMode ? Color.FromArgb(175, 190, 182) : Color.FromArgb(71, 91, 79);
+    public static Color SidebarButton => DarkMode ? Color.FromArgb(37, 46, 42) : Color.FromArgb(248, 250, 248);
     [DllImport("dwmapi.dll", PreserveSig = true)]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
     static extern int SetWindowTheme(IntPtr hwnd, string applicationName, string? idList);
     public static Button Button(string text, bool primary = false)
     {
-        var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat,
+        var b = new FluentButton { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat,
             BackColor = primary ? Green : Surface, ForeColor = primary ? Color.White : Ink,
             Padding = new Padding(10, 6, 10, 6), Cursor = Cursors.Hand, Margin = new Padding(3) };
         b.FlatAppearance.BorderColor = primary ? Green : Line;
@@ -42,7 +42,7 @@ internal static class Theme
     }
     public static Label Label(string text, float size, Color color, bool bold = false) =>
         new() { Text = text, AutoSize = true, ForeColor = color,
-            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
+            Font = new Font("Segoe UI Variable", size, bold ? FontStyle.Bold : FontStyle.Regular),
             Tag = color == Muted ? "muted" : color == Lime ? "brand-name" : null };
     public static Control LogoMark()
     {
@@ -98,7 +98,9 @@ internal static class Theme
         grid.EnableHeadersVisualStyles = false;
         grid.ColumnHeadersDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(39, 52, 44) : Color.FromArgb(232, 240, 226);
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
-        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Variable", 10.5f, FontStyle.Bold);
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(48, 67, 55) : Color.FromArgb(216, 234, 220);
+        grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Ink;
         grid.ColumnHeadersHeight = 44;
         grid.RowTemplate.Height = 44;
         grid.DefaultCellStyle.BackColor = Surface;
@@ -147,7 +149,7 @@ internal static class Theme
             else if (role == "sidebar-button" && control is Button sideButton)
             {
                 sideButton.BackColor = SidebarButton; sideButton.ForeColor = SidebarText;
-                sideButton.FlatAppearance.BorderColor = DarkMode ? Color.FromArgb(57, 78, 64) : Color.FromArgb(62, 99, 75);
+                sideButton.FlatAppearance.BorderColor = Line;
             }
             else if (role == "sidebar-muted")
             { control.BackColor = Color.Transparent; control.ForeColor = SidebarMuted; }
@@ -156,7 +158,7 @@ internal static class Theme
             else if (role == "theme-toggle")
             { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
             else if (role == "brand-name")
-            { control.BackColor = Color.Transparent; control.ForeColor = Lime; }
+            { control.BackColor = Color.Transparent; control.ForeColor = DarkMode ? Lime : Green; }
             else if (role == "muted")
             { control.BackColor = Color.Transparent; control.ForeColor = Muted; }
             else if (role == "primary-button" && control is Button primary)
@@ -187,11 +189,10 @@ internal static class Theme
 
 public sealed class MainForm : Form
 {
-    static readonly HttpClient UpdateClient = CreateUpdateClient();
     readonly DataGridView grid = new();
     readonly TextBox search = new();
     readonly FolderComboBox folders = new();
-    readonly CheckBox darkModeToggle = new();
+    readonly FluentToggle darkModeToggle = new();
     readonly Label stats = Theme.Label("", 11, Theme.Muted);
     readonly Label status = Theme.Label("", 9, Theme.Muted);
     readonly Stack<List<Bookmark>> undo = new();
@@ -199,13 +200,6 @@ public sealed class MainForm : Form
     bool refreshing;
     bool checkingUpdates;
     readonly List<Button> actions = new();
-    static HttpClient CreateUpdateClient()
-    {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LeafmarkDesktop", "1.0"));
-        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        return client;
-    }
     public MainForm()
     {
         Theme.DarkMode = AppSettings.LoadDarkMode();
@@ -213,7 +207,7 @@ public sealed class MainForm : Form
         Icon = Theme.AppIcon();
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 10.5f);
+        Font = new Font("Segoe UI Variable", 10.5f);
         BackColor = Theme.Paper;
         ForeColor = Theme.Ink;
         MinimumSize = new Size(850, 520);
@@ -221,7 +215,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 320));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.Controls.Add(BuildSidebar(), 0, 0);
         layout.Controls.Add(BuildMain(), 1, 0);
@@ -237,7 +231,7 @@ public sealed class MainForm : Form
                 BeginInvoke(new Action(Close));
             }
         };
-        Shown += (_, _) => Theme.Apply(this);
+        Shown += async (_, _) => { Theme.Apply(this); if (UpdatePreferences.Automatic) await UpdateApp(true); };
         KeyDown += (_, e) =>
         {
             if (e.Control && e.KeyCode == Keys.F) { search.Focus(); search.SelectAll(); e.SuppressKeyPress = true; }
@@ -248,7 +242,7 @@ public sealed class MainForm : Form
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(12, 12, 10, 8), Tag = "sidebar" };
-        var brand = new FlowLayoutPanel { Width = 280, Height = 56, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
+        var brand = new FlowLayoutPanel { Width = 224, Height = 56, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
         brand.Controls.Add(Theme.LogoMark());
         brand.Controls.Add(Theme.Label("Leafmark", 23, Theme.Lime, true));
         panel.Controls.Add(brand);
@@ -263,7 +257,7 @@ public sealed class MainForm : Form
         void Side(string text, Action action)
         {
             var b = Theme.Button(text);
-            b.AutoSize = false; b.Width = 280; b.Height = 50; b.MinimumSize = new Size(280, 50); b.Font = new Font("Segoe UI", 11f); b.TextAlign = ContentAlignment.MiddleLeft; b.AutoEllipsis = false;
+            b.AutoSize = false; b.Width = 224; b.Height = 42; b.MinimumSize = new Size(224, 42); b.Font = new Font("Segoe UI Variable", 11f); b.TextAlign = ContentAlignment.MiddleLeft; b.AutoEllipsis = false;
             b.BackColor = Color.FromArgb(39, 78, 60); b.ForeColor = Color.White;
             b.FlatAppearance.BorderColor = Color.FromArgb(62, 99, 75);
             b.Tag = "sidebar-button";
@@ -275,6 +269,7 @@ public sealed class MainForm : Form
         Side("Bookmark files", ImportFiles);
         Section("ORGANIZE");
         Side("Find duplicates", ReviewDuplicates);
+        Side("Check dead links", CheckLinks);
         Side("Move to folder", MoveSelected);
         Side("Flatten folders", FlattenFolders);
         Side("Auto tag & describe", EnrichBookmarks);
@@ -284,6 +279,10 @@ public sealed class MainForm : Form
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
         Side("Check for updates", CheckForUpdates);
+        var automatic = new FluentToggle { Text = "Install updates automatically", AutoSize = true, ForeColor = Theme.SidebarText, BackColor = Color.Transparent, Tag = "sidebar-muted" };
+        automatic.Checked = UpdatePreferences.Automatic;
+        automatic.CheckedChanged += (_, _) => { try { UpdatePreferences.Save(automatic.Checked); } catch (Exception ex) { Error(ex); } };
+        panel.Controls.Add(automatic);
         darkModeToggle.Text = "Dark mode";
         darkModeToggle.AutoSize = true;
         darkModeToggle.Checked = Theme.DarkMode;
@@ -301,51 +300,46 @@ public sealed class MainForm : Form
         local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
         return panel;
     }
-    async void CheckForUpdates()
+    async void CheckForUpdates() => await UpdateApp(false);
+    async Task UpdateApp(bool automatic)
     {
         if (checkingUpdates) return;
         checkingUpdates = true;
-        UseWaitCursor = true;
         try
         {
-            using var response = await UpdateClient.GetAsync("https://api.github.com/repos/ryuXmetsu/Leafmark-Desktop/releases/latest");
-            response.EnsureSuccessStatusCode();
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var root = document.RootElement;
-            var tag = root.GetProperty("tag_name").GetString() ?? "";
-            var releaseUrl = root.GetProperty("html_url").GetString() ?? "";
-            if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
-                throw new InvalidOperationException("GitHub returned a release version Leafmark could not read.");
-            if (!Uri.TryCreate(releaseUrl, UriKind.Absolute, out var releaseUri) ||
-                releaseUri.Host != "github.com" ||
-                !releaseUri.AbsolutePath.StartsWith("/ryuXmetsu/Leafmark-Desktop/releases/tag/", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("GitHub returned an invalid release download link.");
-
+            status.Text = "Checking for updates…";
+            var release = await DesktopUpdater.LatestAsync();
             var current = typeof(MainForm).Assembly.GetName().Version ?? new Version(0, 0, 0);
-            var currentLabel = $"{current.Major}.{current.Minor}.{Math.Max(0, current.Build)}";
-            if (latest <= current)
+            if (release == null || release.Version <= current)
             {
-                MessageBox.Show(this, $"Leafmark Desktop is up to date (v{currentLabel}).", "Check for updates",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                status.Text = "Leafmark is up to date.";
+                if (!automatic) MessageBox.Show(this, "Leafmark is up to date.", "Updates");
                 return;
             }
-
-            var choice = MessageBox.Show(this,
-                $"Leafmark Desktop v{latest} is available. You have v{currentLabel}.\n\nOpen the release page to download and install the update?",
-                "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (choice == DialogResult.Yes)
-                Process.Start(new ProcessStartInfo(releaseUri.AbsoluteUri) { UseShellExecute = true });
+            if (!automatic && MessageBox.Show(this, $"Download and install Leafmark v{release.Version}? The app will close to install the update.",
+                "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+            var progress = new Progress<int>(n => status.Text = $"Downloading update… {n}%");
+            await DesktopUpdater.DownloadAndInstallAsync(release, progress);
+            status.Text = "Starting installer…";
+            Close();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Leafmark Desktop could not check for updates. Check your internet connection and try again.\n\n" + ex.Message,
-                "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            status.Text = "Update check failed.";
+            if (!automatic) Error(ex);
         }
-        finally
-        {
-            UseWaitCursor = false;
-            checkingUpdates = false;
-        }
+        finally { checkingUpdates = false; }
+    }
+    void CheckLinks()
+    {
+        if (library.Count == 0) { status.Text = "Import bookmarks first."; return; }
+        using var check = new LinkCheckDialog(library.ToList());
+        if (check.ShowDialog(this) != DialogResult.OK) return;
+        var results = check.Results;
+        using var review = new LinkReviewDialog(results);
+        if (review.ShowDialog(this) == DialogResult.OK && review.RemoveIds.Count > 0)
+            Change(() => library.RemoveAll(x => review.RemoveIds.Contains(x.Id)));
+        status.Text = $"Link check complete · {results.Count(x => x.Status == "Dead")} dead · {results.Count(x => x.Status == "Review")} to review";
     }
     Control BuildMain()
     {

@@ -3,6 +3,7 @@ namespace LeafmarkDesktop;
 internal sealed class TransparencySlider : Control
 {
     int value;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int Value
     {
         get => value;

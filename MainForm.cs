@@ -16,17 +16,25 @@ internal static class Theme
     const int DwmwaTextColor = 36;
     static Icon? appIcon;
     public static bool DarkMode { get; set; }
+    public static AppearanceStyle Style { get; set; } = AppearanceStyle.Fluent;
+    static Color Material(Color fluent, Color acrylic, Color glass, Color windows) => Style switch
+    {
+        AppearanceStyle.Acrylic => acrylic,
+        AppearanceStyle.Glass => glass,
+        AppearanceStyle.Windows => windows,
+        _ => fluent
+    };
     public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
     public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
-    public static Color Dark => DarkMode ? Color.FromArgb(25, 30, 34) : Color.FromArgb(237, 242, 239);
+    public static Color Dark => Material(DarkMode ? Color.FromArgb(25,30,34) : Color.FromArgb(237,242,239), DarkMode ? Color.FromArgb(37,37,40) : Color.FromArgb(232,232,235), DarkMode ? Color.FromArgb(26,42,58) : Color.FromArgb(218,234,248), DarkMode ? Color.FromArgb(32,32,32) : SystemColors.Control);
     public static Color Green => DarkMode ? Color.FromArgb(55, 112, 82) : Color.FromArgb(38, 103, 72);
     public static Color Lime => Color.FromArgb(214, 239, 157);
-    public static Color Paper => DarkMode ? Color.FromArgb(28, 33, 36) : Color.FromArgb(245, 247, 245);
-    public static Color Surface => DarkMode ? Color.FromArgb(37, 44, 42) : Color.White;
+    public static Color Paper => Material(DarkMode ? Color.FromArgb(28,33,36) : Color.FromArgb(245,247,245), DarkMode ? Color.FromArgb(43,43,46) : Color.FromArgb(242,242,245), DarkMode ? Color.FromArgb(32,49,67) : Color.FromArgb(230,241,251), DarkMode ? Color.FromArgb(38,38,38) : SystemColors.Control);
+    public static Color Surface => Material(DarkMode ? Color.FromArgb(37,44,42) : Color.White, DarkMode ? Color.FromArgb(53,53,57) : Color.FromArgb(250,250,252), DarkMode ? Color.FromArgb(43,62,81) : Color.FromArgb(244,250,255), DarkMode ? Color.FromArgb(48,48,48) : SystemColors.Window);
     public static Color Line => DarkMode ? Color.FromArgb(61, 75, 65) : Color.FromArgb(207, 220, 207);
     public static Color SidebarText => DarkMode ? Color.FromArgb(235, 239, 237) : Color.FromArgb(31, 49, 39);
     public static Color SidebarMuted => DarkMode ? Color.FromArgb(175, 190, 182) : Color.FromArgb(71, 91, 79);
-    public static Color SidebarButton => DarkMode ? Color.FromArgb(37, 46, 42) : Color.FromArgb(248, 250, 248);
+    public static Color SidebarButton => Style == AppearanceStyle.Fluent ? (DarkMode ? Color.FromArgb(37,46,42) : Color.FromArgb(248,250,248)) : Surface;
     [DllImport("dwmapi.dll", PreserveSig = true)]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
@@ -189,6 +197,7 @@ internal static class Theme
 
 public sealed class MainForm : Form
 {
+    AppearancePreferences appearance = AppearancePreferences.Load();
     readonly DataGridView grid = new();
     readonly TextBox search = new();
     readonly FolderComboBox folders = new();
@@ -203,6 +212,7 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Theme.DarkMode = AppSettings.LoadDarkMode();
+        Theme.Style = appearance.Style;
         Text = "Leafmark Desktop";
         Icon = Theme.AppIcon();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -221,6 +231,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(BuildMain(), 1, 0);
         Controls.Add(layout);
         Theme.Apply(this);
+        ApplyAppearance(appearance);
         Load += (_, _) =>
         {
             var work = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -283,6 +294,7 @@ public sealed class MainForm : Form
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
         Side("Check for updates", CheckForUpdates);
+        Side("Appearance settings", OpenAppearanceSettings);
         var automatic = new FluentToggle { Text = "Install updates automatically", AutoSize = true, ForeColor = Theme.SidebarText, BackColor = Color.Transparent, Tag = "sidebar-muted" };
         automatic.Checked = UpdatePreferences.Automatic;
         automatic.CheckedChanged += (_, _) => { try { UpdatePreferences.Save(automatic.Checked); } catch (Exception ex) { Error(ex); } };
@@ -303,6 +315,27 @@ public sealed class MainForm : Form
         var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
         local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
         return new SidebarViewport(panel) { Tag = "sidebar" };
+    }
+    void ApplyAppearance(AppearancePreferences preferences)
+    {
+        Theme.Style = preferences.Style;
+        Opacity = 1.0 - preferences.Amount(preferences.Style) / 100.0;
+        Theme.Apply(this);
+        Invalidate(true);
+    }
+    void OpenAppearanceSettings()
+    {
+        using var dialog = new AppearanceDialog(appearance, ApplyAppearance);
+        try
+        {
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                dialog.Result.Save();
+                appearance = dialog.Result.Copy();
+            }
+        }
+        catch (Exception ex) { Error(ex); }
+        finally { ApplyAppearance(appearance); }
     }
     async void CheckForUpdates() => await UpdateApp(false);
     async Task UpdateApp(bool automatic)

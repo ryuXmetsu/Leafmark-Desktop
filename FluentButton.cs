@@ -14,7 +14,7 @@ internal sealed class FluentButton : Button
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? Theme.Paper);
+        g.Clear(ThemeBackground.Resolve(Parent));
         var bounds = new Rectangle(1, 1, Math.Max(1, Width - 3), Math.Max(1, Height - 3));
         int r = Math.Min(8, Math.Min(bounds.Width, bounds.Height) / 2);
         using var path = new GraphicsPath();
@@ -47,7 +47,7 @@ internal sealed class FluentToggle : CheckBox
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.Clear(Parent?.BackColor ?? Theme.Paper);
+        g.Clear(ThemeBackground.Resolve(Parent));
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int y = (Height - 20) / 2;
         using var track = new SolidBrush(Checked ? Theme.Green : Theme.Line);
@@ -58,5 +58,18 @@ internal sealed class FluentToggle : CheckBox
         TextRenderer.DrawText(g, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 48), Height),
             ForeColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
+    }
+}
+
+internal static class ThemeBackground
+{
+    public static Color Resolve(Control? control)
+    {
+        while (control != null)
+        {
+            if (control.BackColor.A == 255) return control.BackColor;
+            control = control.Parent;
+        }
+        return Theme.Paper;
     }
 }

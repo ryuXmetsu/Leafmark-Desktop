@@ -7,22 +7,32 @@ internal sealed class SearchFrame : Panel
     public SearchFrame(TextBox input)
     {
         this.input = input;
-        Padding = new Padding(10, 5, 10, 5);
         input.BorderStyle = BorderStyle.None;
-        input.Dock = DockStyle.Fill;
+        input.Dock = DockStyle.None;
+        input.Margin = Padding.Empty;
         input.PlaceholderText = "";
         hint = new Label { Text = "Search titles, URLs, folders…", AutoSize = false,
-            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.IBeam };
+            TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.IBeam };
         hint.Click += (_, _) => input.Focus();
-        Controls.Add(input);
-        Controls.Add(hint);
-        hint.BringToFront();
+        Controls.Add(input); Controls.Add(hint);
         input.TextChanged += (_, _) => UpdateHint();
-        input.GotFocus += (_, _) => UpdateHint();
-        input.LostFocus += (_, _) => UpdateHint();
+        input.GotFocus += (_, _) => { UpdateHint(); Invalidate(); };
+        input.LostFocus += (_, _) => { UpdateHint(); Invalidate(); };
         UpdateHint();
     }
     void UpdateHint() { hint.Visible = input.TextLength == 0 && !input.Focused; }
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        if (input == null || hint == null) return;
+        int inset = Math.Max(10, DeviceDpi / 10);
+        int height = Math.Min(ClientSize.Height - 4, Math.Max(input.PreferredHeight, Font.Height));
+        if (height <= 0) return;
+        var bounds = new Rectangle(inset, (ClientSize.Height - height) / 2, Math.Max(1, ClientSize.Width - 2 * inset), height);
+        input.Bounds = bounds;
+        hint.Bounds = bounds;
+        hint.BringToFront();
+    }
     public void ApplyTheme()
     {
         BackColor = Theme.Surface;
@@ -37,7 +47,6 @@ internal sealed class SearchFrame : Panel
         e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
     }
 }
-
 internal sealed class FolderComboBox : ComboBox
 {
     public FolderComboBox()

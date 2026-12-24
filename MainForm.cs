@@ -210,8 +210,8 @@ public sealed class MainForm : Form
         Font = new Font("Segoe UI Variable", 10.5f);
         BackColor = Theme.Paper;
         ForeColor = Theme.Ink;
-        MinimumSize = new Size(850, 520);
-        Size = new Size(1120, 690);
+        MinimumSize = new Size(760, 460);
+        Size = new Size(1360, 850);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
@@ -221,6 +221,12 @@ public sealed class MainForm : Form
         layout.Controls.Add(BuildMain(), 1, 0);
         Controls.Add(layout);
         Theme.Apply(this);
+        Load += (_, _) =>
+        {
+            var work = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new Size(Math.Min(work.Width, Math.Max(1000, (int)(work.Width * .92))), Math.Min(work.Height, Math.Max(650, (int)(work.Height * .92))));
+            Location = new Point(work.Left + (work.Width - Width) / 2, work.Top + (work.Height - Height) / 2);
+        };
         Load += (_, _) =>
         {
             try { library = LibraryStore.Load(); RefreshLibrary(); }
@@ -244,7 +250,7 @@ public sealed class MainForm : Form
             WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(12, 12, 10, 8), Tag = "sidebar" };
         var brand = new FlowLayoutPanel { Width = 224, Height = 56, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
         brand.Controls.Add(Theme.LogoMark());
-        brand.Controls.Add(Theme.Label("Leafmark", 23, Theme.Lime, true));
+        brand.Controls.Add(Theme.Label("Leafmark", 19, Theme.Lime, true));
         panel.Controls.Add(brand);
         var sub = Theme.Label("DESKTOP", 10, Theme.SidebarMuted, true); sub.Tag = "sidebar-muted";
         sub.Margin = new Padding(3, 0, 0, 8); panel.Controls.Add(sub);
@@ -298,7 +304,7 @@ public sealed class MainForm : Form
         };
         var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
         local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
-        return panel;
+        return new SidebarViewport(panel) { Tag = "sidebar" };
     }
     async void CheckForUpdates() => await UpdateApp(false);
     async Task UpdateApp(bool automatic)
@@ -345,24 +351,32 @@ public sealed class MainForm : Form
     {
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 22, 24, 16),
             ColumnCount = 1, RowCount = 5 };
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 83));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Paper };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 76));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
-        var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent };
-        heading.Controls.Add(Theme.Label("Bookmark library", 26, Theme.Ink, true));
-        heading.Controls.Add(stats);
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 12), BackColor = Theme.Paper };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var heading = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+        heading.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        heading.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var headingTitle = Theme.Label("Bookmark library", 26, Theme.Ink, true);
+        headingTitle.Margin = new Padding(0, 0, 0, 4);
+        stats.Margin = new Padding(0, 0, 0, 3);
+        heading.Controls.Add(headingTitle, 0, 0);
+        heading.Controls.Add(stats, 0, 1);
+        darkModeToggle.Anchor = AnchorStyles.Right | AnchorStyles.Top;
         header.Controls.Add(heading, 0, 0);
         header.Controls.Add(darkModeToggle, 1, 0);
         panel.Controls.Add(header, 0, 0);
-        var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(0, 54) };
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
-        search.Dock = DockStyle.Fill; search.Margin = new Padding(0, 8, 8, 8);
+        search.Margin = Padding.Empty;
         search.PlaceholderText = "Search titles, URLs, folders…";
         search.TextChanged += (_, _) => RefreshLibrary();
         folders.Dock = DockStyle.Fill; folders.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -371,7 +385,7 @@ public sealed class MainForm : Form
         var searchFrame = new SearchFrame(search) { Dock = DockStyle.Fill, Margin = new Padding(0, 8, 8, 8) };
         filters.Controls.Add(searchFrame, 0, 0); filters.Controls.Add(folders, 1, 0);
         panel.Controls.Add(filters, 0, 1);
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 4, 0, 8) };
         var import = Theme.Button("+ Import profiles", true);
         import.Click += (_, _) => ImportBrowsers();
         var dedupe = Theme.Button("Review duplicates");

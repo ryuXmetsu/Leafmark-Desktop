@@ -2,47 +2,48 @@ namespace LeafmarkDesktop;
 
 internal sealed class BrandHeader : Panel
 {
-    readonly Label name;
     readonly Control mark;
-    float fittedSize = 19;
     public BrandHeader()
     {
         Tag = "sidebar-brand-row";
         BackColor = Color.Transparent;
         Margin = Padding.Empty;
-        Height = 56;
+        Size = new Size(236, 56);
+        DoubleBuffered = true;
         mark = Theme.LogoMark();
         mark.Dock = DockStyle.Left;
         mark.Margin = Padding.Empty;
         mark.Width = 48;
-        name = Theme.Label("Leafmark", fittedSize, Theme.Lime, true);
-        name.AutoSize = false;
-        name.Dock = DockStyle.Fill;
-        name.Margin = Padding.Empty;
-        name.TextAlign = ContentAlignment.MiddleLeft;
-        name.UseMnemonic = false;
-        name.AutoEllipsis = false;
-        Controls.Add(name);
         Controls.Add(mark);
+        AccessibleName = "Leafmark";
     }
-    protected override void OnLayout(LayoutEventArgs e)
+
+    protected override void OnResize(EventArgs e)
     {
-        base.OnLayout(e);
-        if (name == null || mark == null) return;
-        int available = Math.Max(1, ClientSize.Width - mark.Width - 4);
-        float size = 19;
-        while (size > 11)
+        base.OnResize(e);
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (mark == null) return;
+        int left = mark.Right + 4;
+        var bounds = new Rectangle(left, 0, Math.Max(0, ClientSize.Width - left - 4), ClientSize.Height);
+        if (bounds.Width == 0) return;
+        var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.Left | TextFormatFlags.NoPrefix;
+        float scale = DeviceDpi / 96f;
+        for (float size = 19; size >= 9; size -= .5f)
         {
-            using var candidate = new Font("Segoe UI Variable", size, FontStyle.Bold);
-            int width = TextRenderer.MeasureText(name.Text, candidate, Size.Empty,
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width;
-            if (width <= available) break;
-            size -= .5f;
+            // Font size is specified in pixels relative to the desired point size.
+            using var displayFont = new Font("Segoe UI", size * 96f / 72f * scale, FontStyle.Bold, GraphicsUnit.Pixel);
+            var measured = TextRenderer.MeasureText(e.Graphics, "Leafmark", displayFont, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            if (measured.Width > bounds.Width || measured.Height > bounds.Height) continue;
+            TextRenderer.DrawText(e.Graphics, "Leafmark", displayFont, bounds,
+                Theme.DarkMode ? Theme.Lime : Theme.Green, flags);
+            break;
         }
-        if (Math.Abs(size - fittedSize) < .1f) return;
-        fittedSize = size;
-        var old = name.Font;
-        name.Font = new Font("Segoe UI Variable", size, FontStyle.Bold);
-        old.Dispose();
     }
 }

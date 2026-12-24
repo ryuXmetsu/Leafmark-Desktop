@@ -44,14 +44,16 @@ internal sealed class AppearanceDialog : Form
 {
     readonly AppearancePreferences working;
     readonly Action<AppearancePreferences, bool> preview;
-    readonly ComboBox style = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
-    readonly TrackBar slider = new() { Minimum = 0, Maximum = 65, TickFrequency = 5, Dock = DockStyle.Top };
+    readonly FolderComboBox style = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
+    readonly TransparencySlider slider = new() { Dock = DockStyle.Top };
     readonly Label value = new() { AutoSize = true };
     bool syncing;
     public AppearancePreferences Result => working;
     public bool DarkMode => darkMode.Checked;
-    readonly CheckBox darkMode = new() { Text = "Dark mode", AutoSize = true };
-    public AppearanceDialog(AppearancePreferences current, bool dark, Action<AppearancePreferences, bool> preview)
+    readonly FluentToggle darkMode = new() { Text = "Dark mode" };
+    readonly FluentToggle automatic = new() { Text = "Install updates automatically" };
+    public bool Automatic => automatic.Checked;
+    public AppearanceDialog(AppearancePreferences current, bool dark, Action<AppearancePreferences, bool> preview, Func<IWin32Window, Task> checkUpdates)
     {
         working = current.Copy();
         this.preview = preview;
@@ -60,9 +62,9 @@ internal sealed class AppearanceDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(440, 300);
+        ClientSize = new Size(460, 420);
         Padding = new Padding(18);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7 };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 10 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -81,7 +83,21 @@ internal sealed class AppearanceDialog : Form
         buttons.Controls.Add(save); buttons.Controls.Add(cancel);
         darkMode.Checked = dark;
         layout.Controls.Add(darkMode, 0, 4);
-        layout.Controls.Add(buttons, 0, 6);
+                layout.Controls.Add(Theme.Label("Updates", 12, Theme.Ink, true), 0, 5);
+        automatic.Checked = UpdatePreferences.Automatic;
+        layout.Controls.Add(automatic, 0, 6);
+        var check = Theme.Button("Check for updates");
+        check.Click += async (_, _) =>
+        {
+            check.Enabled = false;
+            try { await checkUpdates(this); }
+            finally { if (!check.IsDisposed) check.Enabled = true; }
+        };
+        layout.Controls.Add(check, 0, 7);
+        layout.Controls.Add(buttons, 0, 9);
+        layout.RowStyles.Clear();
+        for (int row = 0; row < 10; row++)
+            layout.RowStyles.Add(new RowStyle(row == 8 ? SizeType.Percent : SizeType.AutoSize, row == 8 ? 100 : 0));
         Controls.Add(layout);
         AcceptButton = save; CancelButton = cancel;
         Theme.Apply(this);
@@ -90,22 +106,22 @@ internal sealed class AppearanceDialog : Form
         {
             syncing = true;
             slider.Value = working.Amount(working.Style);
-            value.Text = $"Window transparency · {slider.Value}%";
+            value.Text = $"Background tint · {slider.Value}%";
             syncing = false;
         }
         Sync();
-        darkMode.CheckedChanged += (_, _) => { preview(working, darkMode.Checked); Theme.Apply(this); };
+        darkMode.CheckedChanged += (_, _) => { preview(working, darkMode.Checked); Theme.Apply(this); Invalidate(true); };
         style.SelectedIndexChanged += (_, _) =>
         {
             if (style.SelectedIndex < 0) return;
             working.Style = (AppearanceStyle)style.SelectedIndex;
-            Sync(); preview(working, darkMode.Checked);
+            Sync(); preview(working, darkMode.Checked); Theme.Apply(this); Invalidate(true);
         };
         slider.ValueChanged += (_, _) =>
         {
             if (syncing) return;
             working.Transparency[working.Style] = slider.Value;
-            value.Text = $"Window transparency · {slider.Value}%";
+            value.Text = $"Background tint · {slider.Value}%";
             preview(working, darkMode.Checked);
         };
     }

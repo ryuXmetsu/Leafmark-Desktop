@@ -4,6 +4,12 @@ namespace LeafmarkDesktop;
 
 internal sealed class FluentButton : Button
 {
+    bool hovering;
+    bool pressed;
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovering = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovering = false; pressed = false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = true; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
     public FluentButton()
     {
         FlatStyle = FlatStyle.Flat;
@@ -23,7 +29,12 @@ internal sealed class FluentButton : Button
         path.AddArc(bounds.Right - r * 2, bounds.Bottom - r * 2, r * 2, r * 2, 0, 90);
         path.AddArc(bounds.Left, bounds.Bottom - r * 2, r * 2, r * 2, 90, 90);
         path.CloseFigure();
-        using var brush = new SolidBrush(BackColor);
+        Color fill = !Enabled ? Theme.Surface : pressed ? Theme.Blend(BackColor, Color.Black, .12f)
+            : hovering ? Theme.Blend(BackColor, Theme.DarkMode ? Color.White : Color.Black, .07f) : BackColor;
+        using Brush brush = Theme.Style == AppearanceStyle.Acrylic
+            ? new LinearGradientBrush(bounds, Theme.Blend(fill, Color.White, Theme.DarkMode ? .07f : .18f),
+                fill, LinearGradientMode.Vertical)
+            : new SolidBrush(fill);
         using var border = new Pen(Focused ? Theme.Green : FlatAppearance.BorderColor);
         g.FillPath(brush, path); g.DrawPath(border, path);
         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |

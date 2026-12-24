@@ -17,18 +17,32 @@ internal static class Theme
     static Icon? appIcon;
     public static bool DarkMode { get; set; }
     public static AppearanceStyle Style { get; set; } = AppearanceStyle.Fluent;
-    static Color Material(Color fluent, Color acrylic) => Style == AppearanceStyle.Acrylic ? acrylic : fluent;
-    public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
-    public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
-    public static Color Dark => Material(DarkMode ? Color.FromArgb(25,30,34) : Color.FromArgb(237,242,239), DarkMode ? Color.FromArgb(37,37,40) : Color.FromArgb(232,232,235));
-    public static Color Green => DarkMode ? Color.FromArgb(55, 112, 82) : Color.FromArgb(38, 103, 72);
+    public static int Transparency { get; set; }
+    public static Color Blend(Color a, Color b, float amount)
+    {
+        amount = Math.Clamp(amount, 0, 1);
+        return Color.FromArgb((int)(a.R + (b.R - a.R) * amount),
+            (int)(a.G + (b.G - a.G) * amount), (int)(a.B + (b.B - a.B) * amount));
+    }
+    static Color Material(Color fluent, Color acrylic)
+    {
+        Color baseColor = Style == AppearanceStyle.Acrylic ? acrylic : fluent;
+        Color tint = Style == AppearanceStyle.Acrylic
+            ? (DarkMode ? Color.FromArgb(66, 83, 107) : Color.FromArgb(205, 224, 244))
+            : (DarkMode ? Color.FromArgb(46, 82, 66) : Color.FromArgb(205, 230, 214));
+        return Blend(baseColor, tint, Transparency / 65f * .55f);
+    }
+    public static Color Ink => DarkMode ? Color.FromArgb(246, 249, 247) : Color.FromArgb(23, 37, 29);
+    public static Color Muted => DarkMode ? Color.FromArgb(194, 207, 199) : Color.FromArgb(62, 79, 68);
+    public static Color Dark => Material(DarkMode ? Color.FromArgb(23, 34, 30) : Color.FromArgb(229, 239, 233), DarkMode ? Color.FromArgb(28, 34, 45) : Color.FromArgb(222, 232, 243));
+    public static Color Green => DarkMode ? Color.FromArgb(40, 100, 71) : Color.FromArgb(32, 94, 61);
     public static Color Lime => Color.FromArgb(214, 239, 157);
-    public static Color Paper => Material(DarkMode ? Color.FromArgb(28,33,36) : Color.FromArgb(245,247,245), DarkMode ? Color.FromArgb(43,43,46) : Color.FromArgb(242,242,245));
-    public static Color Surface => Material(DarkMode ? Color.FromArgb(37,44,42) : Color.White, DarkMode ? Color.FromArgb(53,53,57) : Color.FromArgb(250,250,252));
-    public static Color Line => DarkMode ? Color.FromArgb(61, 75, 65) : Color.FromArgb(207, 220, 207);
-    public static Color SidebarText => DarkMode ? Color.FromArgb(235, 239, 237) : Color.FromArgb(31, 49, 39);
-    public static Color SidebarMuted => DarkMode ? Color.FromArgb(175, 190, 182) : Color.FromArgb(71, 91, 79);
-    public static Color SidebarButton => Style == AppearanceStyle.Fluent ? (DarkMode ? Color.FromArgb(37,46,42) : Color.FromArgb(248,250,248)) : Surface;
+    public static Color Paper => Material(DarkMode ? Color.FromArgb(28, 39, 34) : Color.FromArgb(242, 247, 244), DarkMode ? Color.FromArgb(34, 41, 53) : Color.FromArgb(233, 240, 248));
+    public static Color Surface => Material(DarkMode ? Color.FromArgb(38, 51, 44) : Color.FromArgb(253, 255, 253), DarkMode ? Color.FromArgb(44, 54, 69) : Color.FromArgb(248, 251, 255));
+    public static Color Line => DarkMode ? Color.FromArgb(78, 99, 86) : Color.FromArgb(174, 193, 180);
+    public static Color SidebarText => Ink;
+    public static Color SidebarMuted => Muted;
+    public static Color SidebarButton => Surface;
     [DllImport("dwmapi.dll", PreserveSig = true)]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
@@ -98,18 +112,18 @@ internal static class Theme
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.GridColor = Line;
         grid.EnableHeadersVisualStyles = false;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(39, 52, 44) : Color.FromArgb(232, 240, 226);
+        grid.ColumnHeadersDefaultCellStyle.BackColor = Dark;
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Variable", 10.5f, FontStyle.Bold);
-        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(48, 67, 55) : Color.FromArgb(216, 234, 220);
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Surface;
         grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Ink;
         grid.ColumnHeadersHeight = 44;
         grid.RowTemplate.Height = 44;
         grid.DefaultCellStyle.BackColor = Surface;
         grid.DefaultCellStyle.ForeColor = Ink;
-        grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(56, 79, 63) : Color.FromArgb(218, 235, 197);
+        grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(49, 77, 61) : Color.FromArgb(211, 231, 215);
         grid.DefaultCellStyle.SelectionForeColor = Ink;
-        grid.AlternatingRowsDefaultCellStyle.BackColor = DarkMode ? Color.FromArgb(29, 39, 33) : Color.FromArgb(248, 250, 246);
+        grid.AlternatingRowsDefaultCellStyle.BackColor = Paper;
         grid.RowHeadersVisible = false;
     }
     public static void Apply(Control root)
@@ -286,20 +300,17 @@ public sealed class MainForm : Form
         Section("LIBRARY");
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
-        Side("Check for updates", CheckForUpdates);
+
         Side("Settings", OpenSettings);
-        var automatic = new FluentToggle { Text = "Install updates automatically", AutoSize = true, ForeColor = Theme.SidebarText, BackColor = Color.Transparent, Tag = "sidebar-muted" };
-        automatic.Checked = UpdatePreferences.Automatic;
-        automatic.CheckedChanged += (_, _) => { try { UpdatePreferences.Save(automatic.Checked); } catch (Exception ex) { Error(ex); } };
-        panel.Controls.Add(automatic);
-        var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
+var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
         local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
         return new SidebarViewport(panel) { Tag = "sidebar" };
     }
     void ApplyAppearance(AppearancePreferences preferences)
     {
         Theme.Style = preferences.Style;
-        Opacity = 1.0 - preferences.Amount(preferences.Style) / 100.0;
+        Theme.Transparency = preferences.Amount(preferences.Style);
+        Opacity = 1.0;
         Theme.Apply(this);
         Invalidate(true);
     }
@@ -311,7 +322,7 @@ public sealed class MainForm : Form
         {
             Theme.DarkMode = dark;
             ApplyAppearance(preferences);
-        });
+        }, owner => UpdateApp(false, owner));
         try
         {
             if (dialog.ShowDialog(this) == DialogResult.OK)
@@ -319,6 +330,7 @@ public sealed class MainForm : Form
                 dialog.Result.Save();
                 appearance = dialog.Result.Copy();
                 AppSettings.SaveDarkMode(dialog.DarkMode);
+                UpdatePreferences.Save(dialog.Automatic);
                 Theme.DarkMode = dialog.DarkMode;
                 saved = true;
             }
@@ -330,8 +342,8 @@ public sealed class MainForm : Form
             ApplyAppearance(appearance);
         }
     }
-    async void CheckForUpdates() => await UpdateApp(false);
-    async Task UpdateApp(bool automatic)
+
+    async Task UpdateApp(bool automatic, IWin32Window? dialogOwner = null)
     {
         if (checkingUpdates) return;
         checkingUpdates = true;
@@ -343,13 +355,13 @@ public sealed class MainForm : Form
             if (release == null || release.Version <= current)
             {
                 status.Text = "Leafmark is up to date.";
-                if (!automatic) MessageBox.Show(this, "Leafmark is up to date.", "Updates");
+                if (!automatic) MessageBox.Show(dialogOwner ?? this, "Leafmark is up to date.", "Updates");
                 return;
             }
-            if (!automatic && MessageBox.Show(this, $"Download and install Leafmark v{release.Version}? The app will close to install the update.",
+            if (!automatic && MessageBox.Show(dialogOwner ?? this, $"Download and install Leafmark v{release.Version}? The app will close to install the update.",
                 "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
             using var download = new UpdateDownloadDialog(release);
-            if (download.ShowDialog(this) != DialogResult.OK)
+            if (download.ShowDialog(dialogOwner ?? this) != DialogResult.OK)
             {
                 if (download.Failure != null) throw download.Failure;
                 return;

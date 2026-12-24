@@ -248,9 +248,7 @@ public sealed class MainForm : Form
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, BackColor = Theme.Dark, Padding = new Padding(12, 12, 10, 8), Tag = "sidebar" };
-        var brand = new FlowLayoutPanel { Width = 224, Height = 56, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent, FlowDirection = FlowDirection.LeftToRight, Tag = "sidebar-brand-row" };
-        brand.Controls.Add(Theme.LogoMark());
-        brand.Controls.Add(Theme.Label("Leafmark", 19, Theme.Lime, true));
+        var brand = new BrandHeader();
         panel.Controls.Add(brand);
         var sub = Theme.Label("DESKTOP", 10, Theme.SidebarMuted, true); sub.Tag = "sidebar-muted";
         sub.Margin = new Padding(3, 0, 0, 8); panel.Controls.Add(sub);

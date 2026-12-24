@@ -73,7 +73,7 @@ internal static class DesktopUpdater
                 if (!actual.Equals(release.Digest[7..], StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The downloaded installer did not match the release checksum.");
             }
-            Process.Start(new ProcessStartInfo(file, "/SILENT /CLOSEAPPLICATIONS /NORESTART") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(file, "/SILENT /CLOSEAPPLICATIONS /NORESTART /RESTARTLEAFMARK=1") { UseShellExecute = true });
         }
         catch
         {

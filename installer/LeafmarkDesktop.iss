@@ -54,7 +54,14 @@ Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; I
 [Run]
 Filename: "{app}\LeafmarkDesktop.exe"; Description: "Launch Leafmark Desktop"; Flags: nowait postinstall skipifsilent
 
+Filename: "{app}\LeafmarkDesktop.exe"; Flags: nowait runasoriginaluser; Check: RestartLeafmark
+
 [Code]
+function RestartLeafmark: Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTLEAFMARK|0}') = '1';
+end;
+
 function ShouldCreateDesktopShortcut: Boolean;
 begin
   Result := WizardIsTaskSelected('desktopicon') or

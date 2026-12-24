@@ -1,10 +1,9 @@
 namespace LeafmarkDesktop;
 
-// A pixel-scrolled sidebar keeps the Windows scrollbar corner out of the layout.
+// The sidebar scrolls with the wheel and keyboard without a visible scrollbar.
 internal sealed class SidebarViewport : UserControl
 {
     readonly FlowLayoutPanel content;
-    readonly ThemedVerticalScrollBar scroll = new();
     int offset;
     bool layingOut;
     public SidebarViewport(FlowLayoutPanel content)
@@ -15,9 +14,6 @@ internal sealed class SidebarViewport : UserControl
         content.Dock = DockStyle.None;
         content.Margin = Padding.Empty;
         Controls.Add(content);
-        Controls.Add(scroll);
-        scroll.AccessibleName = "Sidebar scroll bar";
-        scroll.ScrollRequested += (_, _) => { offset = scroll.Value; ArrangeContent(); };
         MouseWheel += Wheel;
         foreach (Control child in content.Controls) Attach(child);
         content.MouseWheel += Wheel;
@@ -46,11 +42,9 @@ internal sealed class SidebarViewport : UserControl
         layingOut = true;
         try
         {
-            int bar = Math.Max(12, (int)Math.Round(16 * DeviceDpi / 96.0));
             int height = content.Padding.Vertical + content.Controls.Cast<Control>()
                 .Sum(c => c.Height + c.Margin.Vertical);
-            bool overflow = height > ClientSize.Height;
-            int width = ClientSize.Width - (overflow ? bar : 0);
+            int width = ClientSize.Width;
             content.SuspendLayout();
             foreach (Control child in content.Controls)
                 if (child is Button || Equals(child.Tag, "sidebar-brand-row"))
@@ -63,9 +57,6 @@ internal sealed class SidebarViewport : UserControl
             content.ResumeLayout();
             offset = Math.Clamp(offset, 0, Math.Max(0, height - ClientSize.Height));
             content.Top = -offset;
-            scroll.Visible = overflow;
-            scroll.SetBounds(width, 0, bar, ClientSize.Height);
-            scroll.SetRange(Math.Max(0, height - ClientSize.Height), Math.Max(1, ClientSize.Height), offset);
         }
         finally { layingOut = false; }
     }

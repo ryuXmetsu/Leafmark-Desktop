@@ -17,20 +17,14 @@ internal static class Theme
     static Icon? appIcon;
     public static bool DarkMode { get; set; }
     public static AppearanceStyle Style { get; set; } = AppearanceStyle.Fluent;
-    static Color Material(Color fluent, Color acrylic, Color glass, Color windows) => Style switch
-    {
-        AppearanceStyle.Acrylic => acrylic,
-        AppearanceStyle.Glass => glass,
-        AppearanceStyle.Windows => windows,
-        _ => fluent
-    };
+    static Color Material(Color fluent, Color acrylic) => Style == AppearanceStyle.Acrylic ? acrylic : fluent;
     public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
     public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
-    public static Color Dark => Material(DarkMode ? Color.FromArgb(25,30,34) : Color.FromArgb(237,242,239), DarkMode ? Color.FromArgb(37,37,40) : Color.FromArgb(232,232,235), DarkMode ? Color.FromArgb(26,42,58) : Color.FromArgb(218,234,248), DarkMode ? Color.FromArgb(32,32,32) : SystemColors.Control);
+    public static Color Dark => Material(DarkMode ? Color.FromArgb(25,30,34) : Color.FromArgb(237,242,239), DarkMode ? Color.FromArgb(37,37,40) : Color.FromArgb(232,232,235));
     public static Color Green => DarkMode ? Color.FromArgb(55, 112, 82) : Color.FromArgb(38, 103, 72);
     public static Color Lime => Color.FromArgb(214, 239, 157);
-    public static Color Paper => Material(DarkMode ? Color.FromArgb(28,33,36) : Color.FromArgb(245,247,245), DarkMode ? Color.FromArgb(43,43,46) : Color.FromArgb(242,242,245), DarkMode ? Color.FromArgb(32,49,67) : Color.FromArgb(230,241,251), DarkMode ? Color.FromArgb(38,38,38) : SystemColors.Control);
-    public static Color Surface => Material(DarkMode ? Color.FromArgb(37,44,42) : Color.White, DarkMode ? Color.FromArgb(53,53,57) : Color.FromArgb(250,250,252), DarkMode ? Color.FromArgb(43,62,81) : Color.FromArgb(244,250,255), DarkMode ? Color.FromArgb(48,48,48) : SystemColors.Window);
+    public static Color Paper => Material(DarkMode ? Color.FromArgb(28,33,36) : Color.FromArgb(245,247,245), DarkMode ? Color.FromArgb(43,43,46) : Color.FromArgb(242,242,245));
+    public static Color Surface => Material(DarkMode ? Color.FromArgb(37,44,42) : Color.White, DarkMode ? Color.FromArgb(53,53,57) : Color.FromArgb(250,250,252));
     public static Color Line => DarkMode ? Color.FromArgb(61, 75, 65) : Color.FromArgb(207, 220, 207);
     public static Color SidebarText => DarkMode ? Color.FromArgb(235, 239, 237) : Color.FromArgb(31, 49, 39);
     public static Color SidebarMuted => DarkMode ? Color.FromArgb(175, 190, 182) : Color.FromArgb(71, 91, 79);
@@ -201,7 +195,6 @@ public sealed class MainForm : Form
     readonly DataGridView grid = new();
     readonly TextBox search = new();
     readonly FolderComboBox folders = new();
-    readonly FluentToggle darkModeToggle = new();
     readonly Label stats = Theme.Label("", 11, Theme.Muted);
     readonly Label status = Theme.Label("", 9, Theme.Muted);
     readonly Stack<List<Bookmark>> undo = new();
@@ -294,24 +287,11 @@ public sealed class MainForm : Form
         Side("Export HTML", Export);
         Side("Undo last change", Undo);
         Side("Check for updates", CheckForUpdates);
-        Side("Appearance settings", OpenAppearanceSettings);
+        Side("Settings", OpenSettings);
         var automatic = new FluentToggle { Text = "Install updates automatically", AutoSize = true, ForeColor = Theme.SidebarText, BackColor = Color.Transparent, Tag = "sidebar-muted" };
         automatic.Checked = UpdatePreferences.Automatic;
         automatic.CheckedChanged += (_, _) => { try { UpdatePreferences.Save(automatic.Checked); } catch (Exception ex) { Error(ex); } };
         panel.Controls.Add(automatic);
-        darkModeToggle.Text = "Dark mode";
-        darkModeToggle.AutoSize = true;
-        darkModeToggle.Checked = Theme.DarkMode;
-        darkModeToggle.Margin = new Padding(0, 5, 0, 0);
-        darkModeToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        darkModeToggle.Tag = "theme-toggle";
-        darkModeToggle.CheckedChanged += (_, _) =>
-        {
-            Theme.DarkMode = darkModeToggle.Checked;
-            try { AppSettings.SaveDarkMode(Theme.DarkMode); }
-            catch (Exception ex) { MessageBox.Show(this, "The theme preference could not be saved.\n\n" + ex.Message, "Dark mode", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-            Theme.Apply(this);
-        };
         var local = Theme.Label("●  Stored on this device", 9, Theme.SidebarMuted); local.Tag = "sidebar-muted";
         local.Margin = new Padding(3, 8, 0, 0); panel.Controls.Add(local);
         return new SidebarViewport(panel) { Tag = "sidebar" };
@@ -323,19 +303,32 @@ public sealed class MainForm : Form
         Theme.Apply(this);
         Invalidate(true);
     }
-    void OpenAppearanceSettings()
+    void OpenSettings()
     {
-        using var dialog = new AppearanceDialog(appearance, ApplyAppearance);
+        bool originalDark = Theme.DarkMode;
+        bool saved = false;
+        using var dialog = new AppearanceDialog(appearance, originalDark, (preferences, dark) =>
+        {
+            Theme.DarkMode = dark;
+            ApplyAppearance(preferences);
+        });
         try
         {
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 dialog.Result.Save();
                 appearance = dialog.Result.Copy();
+                AppSettings.SaveDarkMode(dialog.DarkMode);
+                Theme.DarkMode = dialog.DarkMode;
+                saved = true;
             }
         }
         catch (Exception ex) { Error(ex); }
-        finally { ApplyAppearance(appearance); }
+        finally
+        {
+            if (!saved) Theme.DarkMode = originalDark;
+            ApplyAppearance(appearance);
+        }
     }
     async void CheckForUpdates() => await UpdateApp(false);
     async Task UpdateApp(bool automatic)
@@ -390,10 +383,9 @@ public sealed class MainForm : Form
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 12), BackColor = Theme.Paper };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var heading = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
         heading.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -403,9 +395,7 @@ public sealed class MainForm : Form
         stats.Margin = new Padding(0, 0, 0, 3);
         heading.Controls.Add(headingTitle, 0, 0);
         heading.Controls.Add(stats, 0, 1);
-        darkModeToggle.Anchor = AnchorStyles.Right | AnchorStyles.Top;
         header.Controls.Add(heading, 0, 0);
-        header.Controls.Add(darkModeToggle, 1, 0);
         panel.Controls.Add(header, 0, 0);
         var filters = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(0, 54) };
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));

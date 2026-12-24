@@ -43,12 +43,20 @@ CloseApplications=yes
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
+Source: "..\assets\leafmark.ico"; DestDir: "{app}\icons"; DestName: "leafmark-109.ico"; Flags: ignoreversion
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\LeafmarkDesktop.exe"; IconIndex: 0
+Name: "{group}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\icons\leafmark-109.ico"; IconIndex: 0
 Name: "{group}\Uninstall Leafmark Desktop"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\LeafmarkDesktop.exe"; IconIndex: 0; Tasks: desktopicon
+Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\icons\leafmark-109.ico"; IconIndex: 0; Check: ShouldCreateDesktopShortcut
 
 [Run]
 Filename: "{app}\LeafmarkDesktop.exe"; Description: "Launch Leafmark Desktop"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function ShouldCreateDesktopShortcut: Boolean;
+begin
+  Result := WizardIsTaskSelected('desktopicon') or
+    FileExists(ExpandConstant('{autodesktop}\Leafmark Desktop.lnk'));
+end;

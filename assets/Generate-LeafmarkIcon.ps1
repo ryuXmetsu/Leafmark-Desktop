@@ -40,7 +40,34 @@ foreach ($size in @(16,24,32,48,64,128,256)) {
     $sg.InterpolationMode = 'HighQualityBicubic'
     $sg.DrawImage($bmp,0,0,$size,$size)
     $memory = [System.IO.MemoryStream]::new()
-    $small.Save($memory,[System.Drawing.Imaging.ImageFormat]::Png)
+    if ($size -eq 256) {
+        $small.Save($memory,[System.Drawing.Imaging.ImageFormat]::Png)
+    } else {
+        # Windows shell icon extraction also needs a valid 1-bit transparency mask.
+        $dib = [System.IO.BinaryWriter]::new($memory, [System.Text.Encoding]::UTF8, $true)
+        $stride = [int]([Math]::Ceiling($size / 32.0) * 4)
+        $dib.Write([uint32]40); $dib.Write([int]$size); $dib.Write([int]($size * 2))
+        $dib.Write([uint16]1); $dib.Write([uint16]32)
+        $dib.Write([uint32]0); $dib.Write([uint32]($size * $size * 4 + $stride * $size))
+        for ($n=0; $n -lt 4; $n++) { $dib.Write([uint32]0) }
+        for ($y=$size-1; $y -ge 0; $y--) {
+            for ($x=0; $x -lt $size; $x++) {
+                $pixel = $small.GetPixel($x,$y)
+                $dib.Write([byte]$pixel.B); $dib.Write([byte]$pixel.G)
+                $dib.Write([byte]$pixel.R); $dib.Write([byte]$pixel.A)
+            }
+        }
+        for ($y=$size-1; $y -ge 0; $y--) {
+            $mask = [byte[]]::new($stride)
+            for ($x=0; $x -lt $size; $x++) {
+                if ($small.GetPixel($x,$y).A -eq 0) {
+                    $mask[[int][Math]::Floor($x / 8.0)] = $mask[[int][Math]::Floor($x / 8.0)] -bor (128 -shr ($x % 8))
+                }
+            }
+            $dib.Write($mask)
+        }
+        $dib.Dispose()
+    }
     $frames += @{ Size=$size; Bytes=$memory.ToArray() }
     foreach ($resource in @($memory,$sg,$small,$outline,$star,$medallion,$path,$spiralPen,$lens,$ring,$contrast,$handle,$edge,$g,$bmp)) { $resource.Dispose() }
 }

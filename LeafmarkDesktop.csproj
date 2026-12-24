@@ -9,7 +9,7 @@
     <AssemblyName>LeafmarkDesktop</AssemblyName>
     <RootNamespace>LeafmarkDesktop</RootNamespace>
     <ApplicationIcon>assets\leafmark.ico</ApplicationIcon>
-    <Version>1.0.8</Version>
+    <Version>1.0.9</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="assets\leafmark.ico" LogicalName="LeafmarkDesktop.Assets.leafmark.ico" />

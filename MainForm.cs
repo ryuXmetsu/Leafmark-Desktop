@@ -171,6 +171,8 @@ internal static class Theme
             { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
             else
             { control.BackColor = Paper; control.ForeColor = Ink; }
+            if (control is SearchFrame searchFrame) searchFrame.ApplyTheme();
+            if (control is FolderComboBox) control.Invalidate();
             if (control is ThemedVerticalScrollBar) control.Invalidate();
             if (control is ScrollableControl scrollable && scrollable.IsHandleCreated)
             {
@@ -178,7 +180,7 @@ internal static class Theme
                 catch (DllNotFoundException) { }
                 catch (EntryPointNotFoundException) { }
             }
-            if (control is not DataGridView) ApplyChildren(control);
+            if (control is not DataGridView && control is not SearchFrame) ApplyChildren(control);
         }
     }
 }
@@ -188,7 +190,7 @@ public sealed class MainForm : Form
     static readonly HttpClient UpdateClient = CreateUpdateClient();
     readonly DataGridView grid = new();
     readonly TextBox search = new();
-    readonly ComboBox folders = new();
+    readonly FolderComboBox folders = new();
     readonly CheckBox darkModeToggle = new();
     readonly Label stats = Theme.Label("", 11, Theme.Muted);
     readonly Label status = Theme.Label("", 9, Theme.Muted);
@@ -372,7 +374,8 @@ public sealed class MainForm : Form
         folders.Dock = DockStyle.Fill; folders.DropDownStyle = ComboBoxStyle.DropDownList;
         folders.Margin = new Padding(0, 8, 0, 8);
         folders.SelectedIndexChanged += (_, _) => { if (!refreshing) BindRows(); };
-        filters.Controls.Add(search, 0, 0); filters.Controls.Add(folders, 1, 0);
+        var searchFrame = new SearchFrame(search) { Dock = DockStyle.Fill, Margin = new Padding(0, 8, 8, 8) };
+        filters.Controls.Add(searchFrame, 0, 0); filters.Controls.Add(folders, 1, 0);
         panel.Controls.Add(filters, 0, 1);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
         var import = Theme.Button("+ Import profiles", true);

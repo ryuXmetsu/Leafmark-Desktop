@@ -14,9 +14,7 @@ internal static class Theme
     const int DwmwaBorderColor = 34;
     const int DwmwaCaptionColor = 35;
     const int DwmwaTextColor = 36;
-    static Bitmap? iconBitmap;
     static Icon? appIcon;
-    static IntPtr iconHandle;
     public static bool DarkMode { get; set; }
     public static Color Ink => DarkMode ? Color.FromArgb(232, 239, 235) : Color.FromArgb(35, 54, 45);
     public static Color Muted => DarkMode ? Color.FromArgb(181, 194, 185) : Color.FromArgb(78, 93, 82);
@@ -55,16 +53,16 @@ internal static class Theme
     public static Icon AppIcon()
     {
         if (appIcon != null) return appIcon;
-        iconBitmap = new Bitmap(48, 48);
-        using (var g = Graphics.FromImage(iconBitmap)) { g.SmoothingMode = SmoothingMode.AntiAlias; g.ScaleTransform(48f / 44f, 48f / 44f); DrawLogo(g); }
-        iconHandle = iconBitmap.GetHicon();
-        appIcon = Icon.FromHandle(iconHandle);
+        using var stream = typeof(Theme).Assembly.GetManifestResourceStream("LeafmarkDesktop.Assets.leafmark.ico") ?? throw new InvalidOperationException("Missing application icon.");
+        appIcon = new Icon(stream);
         return appIcon;
     }
     static void DrawLogo(Graphics g)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var dark = new Pen(Color.FromArgb(23, 62, 48), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var handleEdge = new Pen(Color.FromArgb(150, 186, 126), 8) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(handleEdge, 29, 29, 41, 41);
         g.DrawLine(dark, 29, 29, 41, 41);
         using var lens = new SolidBrush(Color.FromArgb(247, 248, 242));
         using var contrast = new Pen(Color.FromArgb(214, 239, 157), 5);
@@ -173,6 +171,7 @@ internal static class Theme
             { control.BackColor = Color.Transparent; control.ForeColor = Ink; }
             else
             { control.BackColor = Paper; control.ForeColor = Ink; }
+            if (control is ThemedVerticalScrollBar) control.Invalidate();
             if (control is ScrollableControl scrollable && scrollable.IsHandleCreated)
             {
                 try { SetWindowTheme(scrollable.Handle, DarkMode ? "DarkMode_Explorer" : "Explorer", null); }
@@ -393,7 +392,7 @@ public sealed class MainForm : Form
         foreach (var (property, title, weight) in new[] { ("Title", "Title", 22f), ("Url", "URL", 31f), ("Description", "Description", 25f), ("TagsText", "Tags", 18f), ("Folder", "Folder", 16f), ("Source", "Source", 14f) })
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = property, HeaderText = title, FillWeight = weight, MinimumWidth = 65 });
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
-        panel.Controls.Add(grid, 0, 3);
+        panel.Controls.Add(new ThemedGridHost(grid), 0, 3);
         status.Margin = new Padding(0, 7, 0, 0); panel.Controls.Add(status, 0, 4);
         return panel;
     }

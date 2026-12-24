@@ -35,6 +35,7 @@ OutputBaseFilename=leafmark-desktop-{#AppVersion}-{#TargetRid}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\leafmark.ico
 UninstallDisplayIcon={app}\LeafmarkDesktop.exe
 CloseApplications=yes
 
@@ -45,9 +46,9 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"
+Name: "{group}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\LeafmarkDesktop.exe"; IconIndex: 0
 Name: "{group}\Uninstall Leafmark Desktop"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; IconFilename: "{app}\LeafmarkDesktop.exe"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\LeafmarkDesktop.exe"; Description: "Launch Leafmark Desktop"; Flags: nowait postinstall skipifsilent

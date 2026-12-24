@@ -129,7 +129,7 @@ internal sealed class DuplicateReview : Form
                 grid.Rows[row].Tag = (g, item.Id);
             }
         var buttons = DialogLayout.Buttons(this, "Remove checked", Apply);
-        Controls.Add(grid); Controls.Add(label); Controls.Add(buttons);
+        Controls.Add(new ThemedGridHost(grid)); Controls.Add(label); Controls.Add(buttons);
         Theme.Apply(this);
     }
     void Apply()

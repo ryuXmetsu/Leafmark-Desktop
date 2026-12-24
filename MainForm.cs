@@ -112,6 +112,8 @@ internal static class Theme
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.GridColor = Line;
         grid.EnableHeadersVisualStyles = false;
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        grid.AdvancedColumnHeadersBorderStyle.All = DataGridViewAdvancedCellBorderStyle.None;
         grid.ColumnHeadersDefaultCellStyle.BackColor = Dark;
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Ink;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Variable", 10.5f, FontStyle.Bold);
@@ -218,6 +220,12 @@ public sealed class MainForm : Form
     readonly List<Button> actions = new();
     public MainForm()
     {
+        grid.CellPainting += (_, e) =>
+        {
+            if (e.RowIndex != -1 || e.ColumnIndex < 0) return;
+            e.Paint(e.ClipBounds, DataGridViewPaintParts.Background | DataGridViewPaintParts.ContentForeground);
+            e.Handled = true;
+        };
         Theme.DarkMode = AppSettings.LoadDarkMode();
         Theme.Style = appearance.Style;
         Text = "Leafmark Desktop";

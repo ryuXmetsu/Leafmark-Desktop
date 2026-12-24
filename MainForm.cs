@@ -355,7 +355,7 @@ public sealed class MainForm : Form
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 12), BackColor = Theme.Paper };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -404,7 +404,7 @@ public sealed class MainForm : Form
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = property, HeaderText = title, FillWeight = weight, MinimumWidth = 65 });
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
         panel.Controls.Add(new ThemedGridHost(grid), 0, 3);
-        status.Margin = new Padding(0, 7, 0, 0); panel.Controls.Add(status, 0, 4);
+        status.AutoSize = true; status.Margin = new Padding(0, 8, 0, 4); status.MinimumSize = new Size(0, status.Font.Height + 8); panel.Controls.Add(status, 0, 4);
         return panel;
     }
     List<Bookmark> Selected() => grid.SelectedRows.Cast<DataGridViewRow>()

@@ -54,14 +54,19 @@ Name: "{autodesktop}\Leafmark Desktop"; Filename: "{app}\LeafmarkDesktop.exe"; I
 [Run]
 Filename: "{app}\LeafmarkDesktop.exe"; Description: "Launch Leafmark Desktop"; Flags: nowait postinstall skipifsilent
 
-Filename: "{app}\LeafmarkDesktop.exe"; Flags: nowait runasoriginaluser; Check: RestartLeafmark
 
 [Code]
-function RestartLeafmark: Boolean;
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
 begin
-  Result := ExpandConstant('{param:RESTARTLEAFMARK|0}') = '1';
+  if (CurStep = ssDone) and (ExpandConstant('{param:RESTARTLEAFMARK|0}') = '1') then
+  begin
+    if not ExecAsOriginalUser(ExpandConstant('{app}\LeafmarkDesktop.exe'), '',
+      ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not relaunch Leafmark Desktop. Error: ' + IntToStr(ResultCode));
+  end;
 end;
-
 function ShouldCreateDesktopShortcut: Boolean;
 begin
   Result := WizardIsTaskSelected('desktopicon') or

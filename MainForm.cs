@@ -123,7 +123,7 @@ internal static class Theme
         grid.RowTemplate.Height = 44;
         grid.DefaultCellStyle.BackColor = Surface;
         grid.DefaultCellStyle.ForeColor = Ink;
-        grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(49, 77, 61) : Color.FromArgb(211, 231, 215);
+        grid.DefaultCellStyle.SelectionBackColor = DarkMode ? Color.FromArgb(57, 75, 63) : Color.FromArgb(218, 232, 220);
         grid.DefaultCellStyle.SelectionForeColor = Ink;
         grid.AlternatingRowsDefaultCellStyle.BackColor = Paper;
         grid.RowHeadersVisible = false;

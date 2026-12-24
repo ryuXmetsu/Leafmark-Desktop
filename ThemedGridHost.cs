@@ -64,7 +64,7 @@ internal sealed class ThemedGridHost : UserControl
 internal sealed class ThemedVerticalScrollBar : Control
 {
     int maximum, page = 1, value, dragOffset;
-    bool dragging;
+    bool dragging, hovering;
     public int Value => value;
     public event EventHandler? ScrollRequested;
     public ThemedVerticalScrollBar()
@@ -89,14 +89,26 @@ internal sealed class ThemedVerticalScrollBar : Control
     }
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Theme.DarkMode ? Color.FromArgb(28, 38, 32) : Color.FromArgb(235, 240, 232));
+        e.Graphics.Clear(Theme.Paper);
         if (maximum > 0)
         {
             var thumb = Thumb();
-            using var brush = new SolidBrush(Theme.DarkMode ? Color.FromArgb(105, 128, 112) : Color.FromArgb(130, 153, 134));
-            e.Graphics.FillRectangle(brush, thumb.X, thumb.Y + 2, thumb.Width, Math.Max(1, thumb.Height - 4));
+            thumb = new Rectangle(thumb.X, thumb.Y + 2, thumb.Width, Math.Max(1, thumb.Height - 4));
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            int diameter = Math.Min(thumb.Width, thumb.Height);
+            if (diameter <= 0) return;
+            path.AddArc(thumb.Left, thumb.Top, diameter, diameter, 180, 180);
+            path.AddArc(thumb.Left, thumb.Bottom - diameter, diameter, diameter, 0, 180);
+            path.CloseFigure();
+            using var brush = new SolidBrush(Theme.DarkMode
+                ? (hovering || dragging ? Color.FromArgb(164, 188, 169) : Color.FromArgb(134, 157, 140))
+                : (hovering || dragging ? Color.FromArgb(100, 132, 108) : Color.FromArgb(124, 151, 130)));
+            e.Graphics.FillPath(brush, path);
         }
     }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovering = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovering = false; Invalidate(); }
     void Request(int next)
     {
         next = Math.Clamp(next, 0, maximum);
@@ -122,7 +134,7 @@ internal sealed class ThemedVerticalScrollBar : Control
         if (travel > 0) Request((int)Math.Round((e.Y - dragOffset) * (double)maximum / travel));
     }
     protected override void OnMouseUp(MouseEventArgs e)
-    { base.OnMouseUp(e); dragging = false; Capture = false; }
+    { base.OnMouseUp(e); dragging = false; Capture = false; Invalidate(); }
     protected override void OnMouseCaptureChanged(EventArgs e)
     { base.OnMouseCaptureChanged(e); if (!Capture) dragging = false; }
 }
